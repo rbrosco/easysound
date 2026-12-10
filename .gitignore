@@ -1,0 +1,22 @@
+# Dependencies
+node_modules/
+
+# Frontend build output
+dist/
+dist-arch/
+
+# Rust / Tauri build artifacts
+src-tauri/target/
+*.AppImage
+*.deb
+*.rpm
+*.pkg.tar.zst
+*.exe
+*.msi
+
+# OS / Editor junk
+.DS_Store
+Thumbs.db
+*.log
+.vscode/
+.idea/

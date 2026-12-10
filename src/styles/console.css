@@ -1,0 +1,131 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    color-scheme: dark;
+  }
+
+  * {
+    box-sizing: border-box;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  html,
+  body,
+  #root {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    background-color: #080b10;
+    color: #f1f5f9;
+    font-family: "Inter", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+    overflow: hidden;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  input,
+  textarea {
+    user-select: text;
+    -webkit-user-select: text;
+  }
+
+  button {
+    cursor: pointer;
+  }
+
+  ::-webkit-scrollbar {
+    width: 7px;
+    height: 7px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: rgba(148, 163, 184, 0.22);
+    border-radius: 9999px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: rgba(148, 163, 184, 0.42);
+  }
+}
+
+/* Studio Precision Range Sliders (WebKitGTK-safe dark styling) */
+input[type="range"].studio-range {
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
+}
+
+input[type="range"].studio-range::-webkit-slider-runnable-track {
+  height: 5px;
+  border-radius: 9999px;
+  background: #1e293b;
+  border: 1px solid rgba(148, 163, 184, 0.16);
+}
+
+input[type="range"].studio-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 9999px;
+  background: linear-gradient(180deg, #fbbf24 0%, #d97706 100%);
+  border: 2px solid #fef3c7;
+  margin-top: -5px;
+  box-shadow: 0 0 10px rgba(245, 158, 11, 0.45);
+}
+
+input[type="range"].studio-range.cyan::-webkit-slider-thumb {
+  background: linear-gradient(180deg, #67e8f9 0%, #0891b2 100%);
+  border-color: #ecfeff;
+  box-shadow: 0 0 10px rgba(34, 211, 238, 0.45);
+}
+
+input[type="range"].eq-vertical-slider {
+  writing-mode: vertical-lr;
+  direction: rtl;
+  height: 132px;
+  width: 22px;
+  accent-color: #f59e0b;
+  cursor: pointer;
+}
+
+/* Studio Background Atmosphere */
+.studio-bg {
+  background:
+    radial-gradient(ellipse 65% 40% at 15% -5%, rgba(34, 211, 238, 0.09), transparent 60%),
+    radial-gradient(ellipse 60% 42% at 88% -5%, rgba(245, 158, 11, 0.1), transparent 60%),
+    linear-gradient(180deg, #0b0f17 0%, #070a0f 100%);
+}
+
+/* Machined Studio Fader Cap */
+.fader-cap-machined {
+  background: linear-gradient(
+    180deg,
+    #64748b 0%,
+    #334155 18%,
+    #1e293b 48%,
+    #0f172a 52%,
+    #334155 86%,
+    #475569 100%
+  );
+  box-shadow:
+    0 4px 12px rgba(0, 0, 0, 0.75),
+    inset 0 1px 0 rgba(255, 255, 255, 0.28);
+}
+
+@keyframes pulse-rec {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(244, 63, 94, 0.35);
+  }
+  50% {
+    box-shadow: 0 0 16px 2px rgba(244, 63, 94, 0.7);
+  }
+}
+
+.animate-rec {
+  animation: pulse-rec 1.3s ease-in-out infinite;
+}

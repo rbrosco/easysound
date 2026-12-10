@@ -1,0 +1,10 @@
+[Desktop Entry]
+Name=EasySound Pro
+Comment=Console de Áudio Digital & Mixer Virtual com RNNoise AI e PipeWire
+Exec=easysound
+Icon=easysound
+Terminal=false
+Type=Application
+Categories=AudioVideo;Audio;Mixer;
+Keywords=audio;mixer;voicemeeter;pipewire;obs;rnnoise;sound;
+StartupWMClass=easysound

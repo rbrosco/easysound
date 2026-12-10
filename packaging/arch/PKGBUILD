@@ -1,0 +1,42 @@
+# Maintainer: Rogger Brosco <roggerbrosco@live.com>
+pkgname=easysound-pro
+pkgver=1.0.0
+pkgrel=1
+pkgdesc="Console de Áudio Digital & Mixer Virtual (Tauri v2 + Rust DSP + RNNoise AI + PipeWire)"
+arch=('x86_64')
+url="https://github.com/rbrosco/easysound"
+license=('MIT')
+depends=(
+  'webkit2gtk-4.1'
+  'gtk3'
+  'libpulse'
+  'pipewire-pulse'
+  'libayatana-appindicator'
+)
+makedepends=(
+  'rust'
+  'cargo'
+  'nodejs'
+  'npm'
+  'pkgconf'
+)
+source=("easysound-${pkgver}.tar.gz::https://github.com/rbrosco/easysound/archive/refs/tags/v${pkgver}.tar.gz")
+sha256sums=('SKIP')
+
+build() {
+  cd "${srcdir}/easysound-${pkgver}"
+  npm ci
+  npm run build
+  cd src-tauri
+  cargo build --release --locked
+}
+
+package() {
+  cd "${srcdir}/easysound-${pkgver}"
+  install -Dm755 "src-tauri/target/release/easysound" "${pkgdir}/usr/bin/easysound"
+  install -Dm644 "packaging/arch/easysound.desktop" "${pkgdir}/usr/share/applications/easysound.desktop"
+  install -Dm644 "src-tauri/icons/32x32.png" "${pkgdir}/usr/share/icons/hicolor/32x32/apps/easysound.png"
+  install -Dm644 "src-tauri/icons/128x128.png" "${pkgdir}/usr/share/icons/hicolor/128x128/apps/easysound.png"
+  install -Dm644 "src-tauri/icons/128x128@2x.png" "${pkgdir}/usr/share/icons/hicolor/256x256/apps/easysound.png"
+  install -Dm644 "src-tauri/icons/icon.png" "${pkgdir}/usr/share/icons/hicolor/512x512/apps/easysound.png"
+}

@@ -1,0 +1,75 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "EasySound Pro",
+  "version": "1.0.0",
+  "identifier": "com.easysound.pro",
+  "build": {
+    "beforeDevCommand": "npm run dev",
+    "devUrl": "http://localhost:1420",
+    "beforeBuildCommand": "npm run build",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "windows": [
+      {
+        "title": "EasySound Pro — Digital Audio Console",
+        "width": 1440,
+        "height": 860,
+        "minWidth": 1160,
+        "minHeight": 700,
+        "resizable": true,
+        "center": true,
+        "backgroundColor": "#080b10"
+      }
+    ],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["appimage", "deb", "rpm", "nsis", "msi"],
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.ico",
+      "icons/icon.png"
+    ],
+    "linux": {
+      "appimage": {
+        "bundleMediaFramework": false
+      },
+      "deb": {
+        "section": "sound",
+        "depends": [
+          "libwebkit2gtk-4.1-0",
+          "libgtk-3-0",
+          "libpulse0",
+          "pulseaudio-utils"
+        ]
+      },
+      "rpm": {
+        "release": "1",
+        "depends": [
+          "webkit2gtk4.1",
+          "gtk3",
+          "pulseaudio-libs",
+          "pulseaudio-utils"
+        ]
+      }
+    },
+    "windows": {
+      "webviewInstallMode": {
+        "type": "downloadBootstrapper"
+      },
+      "nsis": {
+        "installMode": "currentUser",
+        "languages": ["PortugueseBR", "English"]
+      }
+    },
+    "category": "Music",
+    "shortDescription": "Professional Cross-Platform Virtual Audio Mixer & Broadcast Console",
+    "longDescription": "EasySound Pro is a real-time digital audio console inspired by Voicemeeter Potato with 5 hardware inputs, 3 virtual inputs (VAIO/AUX/VAIO3), 5 hardware outputs (A1-A5), 3 virtual outputs (B1-B3), dedicated MASTER Out, RNNoise AI Noise Suppression, 15-band per-bus EQ, Reverb, Stereo Delay, Auto-Ducking, Tape Deck, Soundpad, Macros, and PipeWire/WASAPI support."
+  }
+}
