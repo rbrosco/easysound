@@ -38,7 +38,6 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y \
             libwebkit2gtk-4.1-dev \
-            libappindicator3-dev \
             libayatana-appindicator3-dev \
             librsvg2-dev \
             patchelf \
@@ -87,7 +86,7 @@ jobs:
             cd '$PWD'
             npm ci
             npm run build
-            cd src-tauri && cargo build --release
+            (cd src-tauri && cargo build --release)
             mkdir -p /tmp/archpkg/src/easysound-1.0.0/src-tauri/target/release /tmp/archpkg/src/easysound-1.0.0/packaging/arch /tmp/archpkg/src/easysound-1.0.0/src-tauri/icons
             cp src-tauri/target/release/easysound /tmp/archpkg/src/easysound-1.0.0/src-tauri/target/release/
             cp packaging/arch/easysound.desktop /tmp/archpkg/src/easysound-1.0.0/packaging/arch/
