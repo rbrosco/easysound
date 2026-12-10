@@ -36,14 +36,14 @@ export const MasterBusStrip: React.FC<MasterBusStripProps> = ({
         isSofSelected
           ? bus.is_virtual
             ? "border-cyan-400 shadow-[0_0_16px_rgba(34,211,238,0.2)]"
-            : "border-amber-400 shadow-[0_0_16px_rgba(245,158,11,0.2)]"
+            : "border-violet-400 shadow-[0_0_16px_rgba(245,158,11,0.2)]"
           : "border-slate-800/90"
       }`}
     >
       {/* Top Color Accent */}
       <div
         className={`h-0.5 rounded-full ${
-          bus.is_virtual ? "bg-cyan-400/80" : "bg-amber-400/80"
+          bus.is_virtual ? "bg-cyan-400/80" : "bg-violet-400/80"
         }`}
       />
 
@@ -51,7 +51,7 @@ export const MasterBusStrip: React.FC<MasterBusStripProps> = ({
       <div className="flex items-center justify-between">
         <span
           className={`font-mono text-xs font-extrabold tracking-wide ${
-            bus.is_virtual ? "text-cyan-300" : "text-amber-300"
+            bus.is_virtual ? "text-cyan-300" : "text-violet-300"
           }`}
         >
           {bus.label}
@@ -78,7 +78,7 @@ export const MasterBusStrip: React.FC<MasterBusStripProps> = ({
             isSofSelected
               ? bus.is_virtual
                 ? "bg-cyan-500/25 border-cyan-400 text-cyan-100"
-                : "bg-amber-500/25 border-amber-400 text-amber-100"
+                : "bg-violet-500/25 border-violet-400 text-violet-100"
               : "bg-[#0d121e] border-slate-800 text-slate-400 hover:text-slate-100 hover:border-slate-600"
           }`}
         >

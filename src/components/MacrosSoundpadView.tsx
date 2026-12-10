@@ -82,7 +82,7 @@ export const MacrosSoundpadView: React.FC<MacrosSoundpadViewProps> = ({
       <div className="rounded-2xl bg-[#111724] border border-slate-800/90 p-4 flex flex-col gap-3 shadow-lg">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-xl bg-amber-500/15 border border-amber-500/35 flex items-center justify-center text-amber-300">
+            <div className="w-8 h-8 rounded-xl bg-violet-500/15 border border-violet-500/35 flex items-center justify-center text-violet-300">
               <Zap size={16} />
             </div>
             <div>
@@ -96,7 +96,7 @@ export const MacrosSoundpadView: React.FC<MacrosSoundpadViewProps> = ({
               placeholder="Nome da macro..."
               value={newName}
               onChange={(e) => setNewName(e.target.value)}
-              className="h-8 w-40 px-2.5 rounded-lg bg-[#090d16] border border-slate-700/80 text-xs text-slate-100 placeholder:text-slate-500 outline-none focus:border-amber-400"
+              className="h-8 w-40 px-2.5 rounded-lg bg-[#090d16] border border-slate-700/80 text-xs text-slate-100 placeholder:text-slate-500 outline-none focus:border-violet-400"
             />
             <StudioSelect
               value={newActionType}
@@ -117,7 +117,7 @@ export const MacrosSoundpadView: React.FC<MacrosSoundpadViewProps> = ({
             <button
               type="button"
               onClick={handleAddMacro}
-              className="h-8 px-3 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/70 text-amber-200 text-xs font-bold flex items-center gap-1.5"
+              className="h-8 px-3 rounded-lg bg-violet-500/20 hover:bg-violet-500/30 border border-violet-400/70 text-violet-200 text-xs font-bold flex items-center gap-1.5"
             >
               <Plus size={13} /> Criar Macro
             </button>
@@ -141,7 +141,7 @@ export const MacrosSoundpadView: React.FC<MacrosSoundpadViewProps> = ({
                   <div className="text-[11px] text-slate-400 mt-0.5 truncate">{m.subtitle}</div>
                 </button>
                 <div className="flex items-center gap-1.5 shrink-0">
-                  <span className="px-1.5 py-0.5 rounded bg-[#090d16] border border-slate-700 font-mono text-[10px] font-bold text-amber-300">
+                  <span className="px-1.5 py-0.5 rounded bg-[#090d16] border border-slate-700 font-mono text-[10px] font-bold text-violet-300">
                     {m.shortcut}
                   </span>
                   <button
@@ -156,7 +156,7 @@ export const MacrosSoundpadView: React.FC<MacrosSoundpadViewProps> = ({
               <button
                 type="button"
                 onClick={() => onExecuteMacro(m.id)}
-                className="self-start h-7 px-3 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/45 text-amber-200 text-[11px] font-bold flex items-center gap-1.5"
+                className="self-start h-7 px-3 rounded-lg bg-violet-500/15 hover:bg-violet-500/25 border border-violet-500/45 text-violet-200 text-[11px] font-bold flex items-center gap-1.5"
               >
                 <Zap size={11} /> Executar Agora
               </button>
@@ -254,7 +254,7 @@ export const MacrosSoundpadView: React.FC<MacrosSoundpadViewProps> = ({
                       slot.routes[bIdx]
                         ? bIdx >= 5
                           ? "bg-cyan-500/25 border-cyan-400 text-cyan-100"
-                          : "bg-amber-500/25 border-amber-400 text-amber-100"
+                          : "bg-violet-500/25 border-violet-400 text-violet-100"
                         : "bg-[#0b101b] border-slate-800 text-slate-500"
                     }`}
                   >

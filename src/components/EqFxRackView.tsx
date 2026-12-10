@@ -65,7 +65,7 @@ export const EqFxRackView: React.FC<EqFxRackViewProps> = ({
       <div className="rounded-2xl bg-[#111724] border border-slate-800/90 p-4 flex flex-col gap-3 shadow-lg ring-1 ring-white/[0.04]">
         <div className="flex items-center justify-between border-b border-slate-800/80 pb-3">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-xl bg-amber-500/15 border border-amber-500/35 flex items-center justify-center text-amber-300">
+            <div className="w-8 h-8 rounded-xl bg-violet-500/15 border border-violet-500/35 flex items-center justify-center text-violet-300">
               <Sliders size={16} />
             </div>
             <div>
@@ -95,7 +95,7 @@ export const EqFxRackView: React.FC<EqFxRackViewProps> = ({
               onClick={() => onBusChange({ ...bus, limiter_enabled: !bus.limiter_enabled })}
               className={`h-8 px-3 rounded-lg text-xs font-bold border transition-all ${
                 bus.limiter_enabled
-                  ? "bg-amber-500/20 border-amber-400 text-amber-200"
+                  ? "bg-violet-500/20 border-violet-400 text-violet-200"
                   : "bg-slate-900 border-slate-700 text-slate-400"
               }`}
             >
@@ -116,7 +116,7 @@ export const EqFxRackView: React.FC<EqFxRackViewProps> = ({
                   b.id === bus.id
                     ? b.is_virtual
                       ? "bg-cyan-500/25 border-cyan-400 text-cyan-100"
-                      : "bg-amber-500/25 border-amber-400 text-amber-100"
+                      : "bg-violet-500/25 border-violet-400 text-violet-100"
                     : "bg-slate-900 border-slate-800 text-slate-400 hover:text-slate-200"
                 }`}
               >
@@ -158,7 +158,7 @@ export const EqFxRackView: React.FC<EqFxRackViewProps> = ({
             <path
               d={pathD}
               fill="none"
-              stroke={bus.eq_enabled ? (bus.is_virtual ? "#22d3ee" : "#f59e0b") : "#64748b"}
+              stroke={bus.eq_enabled ? (bus.is_virtual ? "#06B6D4" : "#7C3AED") : "#64748b"}
               strokeWidth={2.4}
             />
             {pts.map(([x, y], i) => (
@@ -167,7 +167,7 @@ export const EqFxRackView: React.FC<EqFxRackViewProps> = ({
                 cx={x}
                 cy={y}
                 r={3.8}
-                fill={bus.eq_enabled ? (bus.is_virtual ? "#22d3ee" : "#fbbf24") : "#64748b"}
+                fill={bus.eq_enabled ? (bus.is_virtual ? "#06B6D4" : "#7C3AED") : "#64748b"}
               />
             ))}
           </svg>
@@ -179,7 +179,7 @@ export const EqFxRackView: React.FC<EqFxRackViewProps> = ({
             <div key={freq} className="flex flex-col items-center gap-1.5">
               <span
                 className={`font-mono text-[9.5px] tabular-nums ${
-                  Math.abs(bus.eq_bands[idx]) > 0.1 ? "text-amber-300 font-bold" : "text-slate-500"
+                  Math.abs(bus.eq_bands[idx]) > 0.1 ? "text-violet-300 font-bold" : "text-slate-500"
                 }`}
               >
                 {bus.eq_bands[idx] > 0 ? "+" : ""}
@@ -215,7 +215,7 @@ export const EqFxRackView: React.FC<EqFxRackViewProps> = ({
               onClick={() => onFxChange({ ...fx, reverb: { ...fx.reverb, enabled: !fx.reverb.enabled } })}
               className={`h-7 px-3 rounded-lg text-[10.5px] font-bold border ${
                 fx.reverb.enabled
-                  ? "bg-amber-500/20 border-amber-400 text-amber-200"
+                  ? "bg-violet-500/20 border-violet-400 text-violet-200"
                   : "bg-slate-900 border-slate-700 text-slate-400"
               }`}
             >
@@ -232,7 +232,7 @@ export const EqFxRackView: React.FC<EqFxRackViewProps> = ({
             <div key={p.lbl} className="flex flex-col gap-1">
               <div className="flex justify-between text-[11px]">
                 <span className="text-slate-300 font-medium">{p.lbl}</span>
-                <span className="font-mono text-amber-300">{p.val}</span>
+                <span className="font-mono text-violet-300">{p.val}</span>
               </div>
               <input type="range" className="studio-range w-full" min={p.min} max={p.max} step={p.step} value={p.cur} onChange={(e) => p.set(Number(e.target.value))} />
             </div>
@@ -288,14 +288,14 @@ export const EqFxRackView: React.FC<EqFxRackViewProps> = ({
         <div className="rounded-2xl bg-[#111724] border border-slate-800/90 p-4 flex flex-col gap-3 shadow-lg">
           <div className="flex items-center justify-between border-b border-slate-800 pb-2.5">
             <span className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-100">
-              <Activity size={15} className="text-emerald-400" /> Auto-Ducker
+              <Activity size={15} className="text-indigo-400" /> Auto-Ducker
             </span>
             <button
               type="button"
               onClick={() => onFxChange({ ...fx, ducker: { ...fx.ducker, enabled: !fx.ducker.enabled } })}
               className={`h-7 px-3 rounded-lg text-[10.5px] font-bold border ${
                 fx.ducker.enabled
-                  ? "bg-emerald-500/20 border-emerald-400 text-emerald-200"
+                  ? "bg-indigo-500/20 border-violet-400 text-indigo-200"
                   : "bg-slate-900 border-slate-700 text-slate-400"
               }`}
             >
@@ -323,7 +323,7 @@ export const EqFxRackView: React.FC<EqFxRackViewProps> = ({
             <div key={p.lbl} className="flex flex-col gap-1">
               <div className="flex justify-between text-[11px]">
                 <span className="text-slate-300 font-medium">{p.lbl}</span>
-                <span className="font-mono text-amber-300">{p.val}</span>
+                <span className="font-mono text-violet-300">{p.val}</span>
               </div>
               <input type="range" className="studio-range w-full" min={p.min} max={p.max} step={p.step} value={p.cur} onChange={(e) => p.set(Number(e.target.value))} />
             </div>
@@ -331,7 +331,7 @@ export const EqFxRackView: React.FC<EqFxRackViewProps> = ({
 
           <div className="flex items-center justify-between text-[11px] pt-1 border-t border-slate-800/80">
             <span className="text-slate-400">Redução ao vivo:</span>
-            <span className="font-mono font-bold text-amber-300">-{duckerGrDb.toFixed(1)} dB</span>
+            <span className="font-mono font-bold text-violet-300">-{duckerGrDb.toFixed(1)} dB</span>
           </div>
 
           <div className="flex flex-wrap gap-1.5">
@@ -342,7 +342,7 @@ export const EqFxRackView: React.FC<EqFxRackViewProps> = ({
                 onClick={() => onStripChange({ ...s, duck_enable: !s.duck_enable })}
                 className={`h-7 px-2.5 rounded-lg text-[10.5px] font-semibold border transition-all ${
                   s.duck_enable
-                    ? "bg-amber-500/20 border-amber-400 text-amber-200"
+                    ? "bg-violet-500/20 border-violet-400 text-violet-200"
                     : "bg-slate-900 border-slate-700 text-slate-400"
                 }`}
               >

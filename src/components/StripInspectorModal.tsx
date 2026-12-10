@@ -31,7 +31,7 @@ export const StripInspectorModal: React.FC<StripInspectorModalProps> = ({
               className={`px-2 py-0.5 rounded-md font-mono text-xs font-bold border ${
                 strip.is_virtual
                   ? "bg-cyan-500/15 border-cyan-500/40 text-cyan-300"
-                  : "bg-amber-500/15 border-amber-500/40 text-amber-300"
+                  : "bg-violet-500/15 border-violet-500/40 text-violet-300"
               }`}
             >
               {strip.is_virtual
@@ -54,10 +54,10 @@ export const StripInspectorModal: React.FC<StripInspectorModalProps> = ({
         </div>
 
         {!strip.is_virtual && (
-          <div className="rounded-xl bg-emerald-500/10 border border-emerald-500/35 p-3 flex flex-col gap-2">
+          <div className="rounded-xl bg-indigo-500/10 border border-indigo-500/35 p-3 flex flex-col gap-2">
             <div className="flex items-center justify-between">
               <div>
-                <div className="text-xs font-bold text-emerald-200">
+                <div className="text-xs font-bold text-indigo-200">
                   Supressor de Ruído Neural (RNNoise AI — Qualidade OBS)
                 </div>
                 <div className="text-[10.5px] text-slate-400">
@@ -69,7 +69,7 @@ export const StripInspectorModal: React.FC<StripInspectorModalProps> = ({
                 onClick={() => patch({ rnnoise_enabled: !strip.rnnoise_enabled })}
                 className={`h-7 px-3 rounded-lg text-xs font-bold border transition-all ${
                   strip.rnnoise_enabled
-                    ? "bg-emerald-500/25 border-emerald-400 text-emerald-100"
+                    ? "bg-indigo-500/25 border-violet-400 text-indigo-100"
                     : "bg-slate-900 border-slate-700 text-slate-400"
                 }`}
               >
@@ -113,7 +113,7 @@ export const StripInspectorModal: React.FC<StripInspectorModalProps> = ({
           <div className="flex flex-col gap-1.5">
             <div className="flex justify-between text-[11px]">
               <span className="font-semibold text-slate-300">Compressor</span>
-              <span className="font-mono text-amber-300">{strip.compressor.toFixed(1)}</span>
+              <span className="font-mono text-violet-300">{strip.compressor.toFixed(1)}</span>
             </div>
             <input
               type="range"
@@ -145,7 +145,7 @@ export const StripInspectorModal: React.FC<StripInspectorModalProps> = ({
           <div className="flex flex-col gap-1.5">
             <div className="flex justify-between text-[11px]">
               <span className="font-semibold text-slate-300">Envio Reverb</span>
-              <span className="font-mono text-amber-300">{strip.reverb_send.toFixed(1)}</span>
+              <span className="font-mono text-violet-300">{strip.reverb_send.toFixed(1)}</span>
             </div>
             <input
               type="range"
@@ -177,7 +177,7 @@ export const StripInspectorModal: React.FC<StripInspectorModalProps> = ({
           <div className="flex flex-col gap-1.5">
             <div className="flex justify-between text-[11px]">
               <span className="font-semibold text-slate-300">Filtro High-Pass (HPF)</span>
-              <span className="font-mono text-amber-300">
+              <span className="font-mono text-violet-300">
                 {strip.hpf_hz > 0 ? `${Math.round(strip.hpf_hz)} Hz` : "Off"}
               </span>
             </div>
@@ -211,7 +211,7 @@ export const StripInspectorModal: React.FC<StripInspectorModalProps> = ({
           <div className="flex flex-col gap-1.5">
             <div className="flex justify-between text-[11px]">
               <span className="font-semibold text-slate-300">Teto do Limiter</span>
-              <span className="font-mono text-amber-300">{strip.limiter_db.toFixed(1)} dB</span>
+              <span className="font-mono text-violet-300">{strip.limiter_db.toFixed(1)} dB</span>
             </div>
             <input
               type="range"
@@ -255,7 +255,7 @@ export const StripInspectorModal: React.FC<StripInspectorModalProps> = ({
               <div key={b.key} className="flex flex-col gap-1.5">
                 <div className="flex justify-between text-[10.5px]">
                   <span className="text-slate-300">{b.label}</span>
-                  <span className="font-mono text-amber-300">
+                  <span className="font-mono text-violet-300">
                     {b.val > 0 ? "+" : ""}
                     {b.val.toFixed(1)}
                   </span>
@@ -281,7 +281,7 @@ export const StripInspectorModal: React.FC<StripInspectorModalProps> = ({
             onClick={() => patch({ phase_invert: !strip.phase_invert })}
             className={`px-3 py-1.5 rounded-lg text-[11px] font-semibold border transition-all ${
               strip.phase_invert
-                ? "bg-amber-500/20 border-amber-400 text-amber-200"
+                ? "bg-violet-500/20 border-violet-400 text-violet-200"
                 : "bg-slate-900 border-slate-700 text-slate-300 hover:border-slate-500"
             }`}
           >
@@ -303,7 +303,7 @@ export const StripInspectorModal: React.FC<StripInspectorModalProps> = ({
             onClick={() => patch({ duck_enable: !strip.duck_enable })}
             className={`px-3 py-1.5 rounded-lg text-[11px] font-semibold border transition-all ${
               strip.duck_enable
-                ? "bg-emerald-500/20 border-emerald-400 text-emerald-200"
+                ? "bg-indigo-500/20 border-violet-400 text-indigo-200"
                 : "bg-slate-900 border-slate-700 text-slate-300 hover:border-slate-500"
             }`}
           >
@@ -314,7 +314,7 @@ export const StripInspectorModal: React.FC<StripInspectorModalProps> = ({
             onClick={() => patch({ mute_center: !strip.mute_center })}
             className={`px-3 py-1.5 rounded-lg text-[11px] font-semibold border transition-all ${
               strip.mute_center
-                ? "bg-amber-500/20 border-amber-400 text-amber-200"
+                ? "bg-violet-500/20 border-violet-400 text-violet-200"
                 : "bg-slate-900 border-slate-700 text-slate-300 hover:border-slate-500"
             }`}
           >

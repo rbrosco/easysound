@@ -91,8 +91,8 @@ export const SpectrumBridge: React.FC<SpectrumBridgeProps> = ({
 
     const grad = ctx.createLinearGradient(0, h, 0, 8);
     grad.addColorStop(0, "#0284c7");
-    grad.addColorStop(0.5, "#22d3ee");
-    grad.addColorStop(0.82, "#fbbf24");
+    grad.addColorStop(0.5, "#06B6D4");
+    grad.addColorStop(0.82, "#7C3AED");
     grad.addColorStop(1, "#f43f5e");
 
     for (let i = 0; i < n; i++) {
@@ -145,7 +145,7 @@ export const SpectrumBridge: React.FC<SpectrumBridgeProps> = ({
               onClick={() => onToggleFxQuick("reverb")}
               className={`h-6 px-2 rounded-md text-[9.5px] font-bold border transition-all ${
                 fx.reverb.enabled
-                  ? "bg-amber-500/20 border-amber-400/70 text-amber-200"
+                  ? "bg-violet-500/20 border-violet-400/70 text-violet-200"
                   : "bg-[#090d16]/90 border-slate-800 text-slate-400 hover:text-slate-200"
               }`}
             >
@@ -167,7 +167,7 @@ export const SpectrumBridge: React.FC<SpectrumBridgeProps> = ({
               onClick={() => onToggleFxQuick("ducker")}
               className={`h-6 px-2 rounded-md text-[9.5px] font-bold border transition-all ${
                 fx.ducker.enabled
-                  ? "bg-emerald-500/20 border-emerald-400/70 text-emerald-200"
+                  ? "bg-indigo-500/20 border-indigo-400/70 text-indigo-200"
                   : "bg-[#090d16]/90 border-slate-800 text-slate-400 hover:text-slate-200"
               }`}
             >
@@ -202,7 +202,7 @@ export const SpectrumBridge: React.FC<SpectrumBridgeProps> = ({
               title="Reproduzir / Pausar"
               className={`h-7 w-7 shrink-0 rounded-lg border flex items-center justify-center transition-colors ${
                 telemetry.deck_playing
-                  ? "bg-amber-500/25 border-amber-400 text-amber-200"
+                  ? "bg-violet-500/25 border-violet-400 text-violet-200"
                   : "bg-slate-800/80 hover:bg-slate-700 border-slate-700 text-slate-200"
               }`}
             >
@@ -275,7 +275,7 @@ export const SpectrumBridge: React.FC<SpectrumBridgeProps> = ({
                   deck.routes[idx]
                     ? idx >= 5
                       ? "bg-cyan-500/25 border-cyan-400 text-cyan-100"
-                      : "bg-amber-500/25 border-amber-400 text-amber-100"
+                      : "bg-violet-500/25 border-violet-400 text-violet-100"
                     : "bg-[#111725] border-slate-800 text-slate-500 hover:text-slate-300"
                 }`}
               >

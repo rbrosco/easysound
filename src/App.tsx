@@ -237,7 +237,7 @@ export const App: React.FC = () => {
     return (
       <div className="studio-bg h-full w-full flex items-center justify-center">
         <div className="flex flex-col items-center gap-3">
-          <div className="w-12 h-12 rounded-2xl bg-amber-500/15 border border-amber-500/40 flex items-center justify-center text-amber-300 animate-pulse">
+          <div className="w-12 h-12 rounded-2xl bg-violet-500/15 border border-violet-500/40 flex items-center justify-center text-violet-300 animate-pulse">
             <AudioLines size={24} />
           </div>
           <div className="text-sm font-semibold tracking-wide text-slate-300">
@@ -294,12 +294,12 @@ export const App: React.FC = () => {
       {/* Flagship Top Navigation Bar */}
       <header className="h-14 shrink-0 bg-[#0d121d]/90 backdrop-blur-xl border-b border-slate-800/90 px-4 flex items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-500/25 via-amber-500/10 to-cyan-500/20 border border-amber-500/45 flex items-center justify-center text-amber-300 shadow-[0_0_20px_rgba(245,158,11,0.18)]">
+          <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-violet-500/25 via-indigo-500/15 to-electric-blue/20 border border-violet-500/45 flex items-center justify-center text-violet-300 shadow-[0_0_20px_rgba(124,58,237,0.18)]">
             <AudioLines size={19} />
           </div>
           <div>
             <div className="text-[15px] font-extrabold tracking-tight text-white leading-tight">
-              EasySound <span className="text-amber-400">Pro</span>
+              EasySound <span className="text-violet-400">Pro</span>
             </div>
             <div className="text-[10.5px] font-medium text-slate-400">
               Console de Áudio PipeWire
@@ -326,7 +326,7 @@ export const App: React.FC = () => {
                     : "text-slate-400 hover:text-slate-100 hover:bg-white/[0.04]"
                 }`}
               >
-                <span className={active ? "text-amber-400" : "text-slate-500"}>{tab.icon}</span>
+                <span className={active ? "text-violet-400" : "text-slate-500"}>{tab.icon}</span>
                 {tab.label}
               </button>
             );
@@ -341,8 +341,8 @@ export const App: React.FC = () => {
             <span
               className={`w-2 h-2 rounded-full ${
                 telemetry.engine_running
-                  ? "bg-emerald-400 shadow-[0_0_8px_#10b981]"
-                  : "bg-amber-400 shadow-[0_0_8px_#f59e0b]"
+                  ? "bg-indigo-400 shadow-[0_0_8px_#4F46E5]"
+                  : "bg-violet-400 shadow-[0_0_8px_#7C3AED]"
               }`}
             />
             <span>{(telemetry.sample_rate / 1000).toFixed(0)}kHz</span>
@@ -379,7 +379,7 @@ export const App: React.FC = () => {
                 onClick={() => setLayoutMode("studio")}
                 className={`h-7 px-3 rounded-lg text-[11px] font-bold transition-all ${
                   layoutMode === "studio"
-                    ? "bg-amber-500/20 text-amber-300 border border-amber-500/40 shadow-sm"
+                    ? "bg-violet-500/20 text-violet-300 border border-violet-500/40 shadow-sm"
                     : "text-slate-400 hover:text-slate-200 border border-transparent"
                 }`}
               >
@@ -390,7 +390,7 @@ export const App: React.FC = () => {
                 onClick={() => setLayoutMode("potato")}
                 className={`h-7 px-3 rounded-lg text-[11px] font-bold transition-all ${
                   layoutMode === "potato"
-                    ? "bg-amber-500/20 text-amber-300 border border-amber-500/40 shadow-sm"
+                    ? "bg-violet-500/20 text-violet-300 border border-violet-500/40 shadow-sm"
                     : "text-slate-400 hover:text-slate-200 border border-transparent"
                 }`}
               >
@@ -403,7 +403,7 @@ export const App: React.FC = () => {
               onClick={() => setShowAdvancedFx((v) => !v)}
               className={`h-7 px-3 rounded-lg text-[11px] font-semibold border flex items-center gap-1.5 transition-all ${
                 showAdvancedFx
-                  ? "bg-amber-500/20 border-amber-400/60 text-amber-200"
+                  ? "bg-violet-500/20 border-violet-400/60 text-violet-200"
                   : "bg-slate-900/90 border-slate-700/80 text-slate-300 hover:border-slate-500"
               }`}
             >
@@ -439,12 +439,12 @@ export const App: React.FC = () => {
                   await refreshStreamsAndDevices();
                   notify("Saída padrão do PC conectada ao EasySound VAIO!");
                 }}
-                className="h-7 px-3 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/50 text-emerald-200 text-[11px] font-bold flex items-center gap-1.5 transition-colors"
+                className="h-7 px-3 rounded-lg bg-indigo-500/15 hover:bg-indigo-500/25 border border-indigo-500/50 text-indigo-200 text-[11px] font-bold flex items-center gap-1.5 transition-colors"
               >
                 <CheckCircle2 size={13} /> Conectar Som do PC ao Mixer (VAIO)
               </button>
             ) : (
-              <span className="h-7 px-3 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-[11px] font-semibold flex items-center gap-1.5">
+              <span className="h-7 px-3 rounded-lg bg-indigo-500/10 border border-indigo-500/30 text-indigo-300 text-[11px] font-semibold flex items-center gap-1.5">
                 <CheckCircle2 size={13} /> Som do PC ativo no canal VAIO
               </span>
             )}
@@ -459,7 +459,7 @@ export const App: React.FC = () => {
             className={`shrink-0 px-4 py-2 border-b flex items-center justify-between text-xs font-semibold ${
               sofBusId >= 5
                 ? "bg-cyan-500/15 border-cyan-400/60 text-cyan-100"
-                : "bg-amber-500/15 border-amber-400/60 text-amber-100"
+                : "bg-violet-500/15 border-violet-400/60 text-violet-100"
             }`}
           >
             <span>
@@ -490,7 +490,7 @@ export const App: React.FC = () => {
             <section className="flex flex-col min-h-0 rounded-2xl bg-[#0e131f]/90 border border-slate-800/90 overflow-hidden shadow-xl ring-1 ring-white/[0.04]">
               <div className="h-9 shrink-0 px-3.5 bg-[#131a29]/90 border-b border-slate-800/90 flex items-center justify-between text-[11px] font-bold uppercase tracking-wider">
                 <span className="flex items-center gap-2">
-                  <span className="text-amber-400">Entradas Físicas</span>
+                  <span className="text-violet-400">Entradas Físicas</span>
                   <span className="text-slate-600">•</span>
                   <span className="text-cyan-400">Canais Virtuais (VAIO / AUX / VAIO3)</span>
                 </span>
@@ -566,7 +566,7 @@ export const App: React.FC = () => {
                 <div className="flex flex-col min-h-0 rounded-2xl bg-[#0e131f]/90 border border-slate-800/90 overflow-hidden shadow-xl ring-1 ring-white/[0.04]">
                   <div className="h-8 shrink-0 px-3 bg-[#131a29]/90 border-b border-slate-800/90 flex items-center justify-between text-[10.5px] font-bold uppercase tracking-wider">
                     <span>
-                      <span className="text-amber-400">Saídas A1–A5</span>
+                      <span className="text-violet-400">Saídas A1–A5</span>
                       <span className="text-slate-600 mx-1.5">/</span>
                       <span className="text-cyan-400">Mics B1–B3</span>
                     </span>
@@ -577,7 +577,7 @@ export const App: React.FC = () => {
 
                   {/* Readable Hardware Output A1-A5 Selector Bar (Custom Dark StudioSelect!) */}
                   <div className="px-2.5 py-2 bg-[#090d16] border-b border-slate-800/80 flex items-center gap-2">
-                    <Speaker size={14} className="text-amber-400 shrink-0" />
+                    <Speaker size={14} className="text-violet-400 shrink-0" />
                     <div className="flex items-center gap-1 shrink-0">
                       {[0, 1, 2, 3, 4].map((idx) => (
                         <button
@@ -587,9 +587,9 @@ export const App: React.FC = () => {
                           title={`Selecionar dispositivo físico para A${idx + 1}`}
                           className={`h-6 w-7 rounded-md font-mono text-[10px] font-bold border transition-all ${
                             selectedHwOutTab === idx
-                              ? "bg-amber-500/25 border-amber-400 text-amber-100"
+                              ? "bg-violet-500/25 border-violet-400 text-violet-100"
                               : state.buses[idx].device_name
-                              ? "bg-slate-900 border-amber-500/35 text-amber-300/80 hover:border-amber-400"
+                              ? "bg-slate-900 border-violet-500/35 text-violet-300/80 hover:border-violet-400"
                               : "bg-slate-900 border-slate-800 text-slate-500 hover:text-slate-300"
                           }`}
                         >
@@ -764,7 +764,7 @@ export const App: React.FC = () => {
       )}
 
       {toast && (
-        <div className="fixed bottom-4 right-4 z-50 px-4 py-2.5 rounded-xl bg-[#151e30]/95 backdrop-blur-xl border border-amber-500/60 text-xs font-semibold text-slate-100 shadow-[0_12px_32px_rgba(0,0,0,0.6)]">
+        <div className="fixed bottom-4 right-4 z-50 px-4 py-2.5 rounded-xl bg-[#151e30]/95 backdrop-blur-xl border border-violet-500/60 text-xs font-semibold text-slate-100 shadow-[0_12px_32px_rgba(0,0,0,0.6)] es-nowrap">
           {toast}
         </div>
       )}

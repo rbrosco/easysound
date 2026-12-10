@@ -428,6 +428,16 @@ pub fn run() {
 
             Ok(())
         })
+        .on_window_event(move |window, event| {
+            // Minimize-to-tray: ao clicar em "X" da janela principal, esconde a
+            // janela e mantém o app rodando na bandeja do sistema. O encerramento
+            // completo só acontece pelo item "Sair" do menu da bandeja.
+            if let tauri::WindowEvent::CloseRequested { .. } = event {
+                if window.label() == "main" {
+                    let _ = window.hide();
+                }
+            }
+        })
         .invoke_handler(tauri::generate_handler![
             get_mixer_state,
             update_strip,

@@ -94,13 +94,13 @@ export const Fader: React.FC<FaderProps> = ({
     accent === "cyan"
       ? "bg-gradient-to-t from-cyan-600/40 via-cyan-400 to-cyan-200"
       : accent === "master"
-      ? "bg-gradient-to-t from-emerald-500/60 via-amber-400 to-amber-200"
-      : "bg-gradient-to-t from-amber-600/40 via-amber-400 to-amber-200";
+      ? "bg-gradient-to-t from-indigo-500/60 via-violet-400 to-violet-200"
+      : "bg-gradient-to-t from-violet-600/40 via-violet-400 to-violet-200";
 
   const capLine =
     accent === "cyan"
-      ? "bg-cyan-300 shadow-[0_0_6px_#22d3ee]"
-      : "bg-amber-300 shadow-[0_0_6px_#f59e0b]";
+      ? "bg-cyan-300 shadow-[0_0_6px_#06B6D4]"
+      : "bg-violet-300 shadow-[0_0_6px_#7c3aed]";
 
   return (
     <div className="flex flex-col items-center gap-1.5 flex-1 min-h-0">

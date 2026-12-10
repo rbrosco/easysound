@@ -33,18 +33,18 @@ export const MasterOutStrip: React.FC<MasterOutStripProps> = ({
       className={`flex flex-col min-h-0 rounded-2xl p-3 gap-2 border-2 transition-all bg-gradient-to-b from-[#1e2333] via-[#151a27] to-[#0f131d] ring-1 ring-white/[0.06] ${
         master.mute
           ? "border-rose-500/75 shadow-[0_0_28px_rgba(244,63,94,0.18)]"
-          : "border-amber-500/65 shadow-[0_0_32px_rgba(245,158,11,0.14)]"
+          : "border-violet-500/65 shadow-[0_0_32px_rgba(124,58,237,0.14)]"
       }`}
     >
       {/* Master Header Pill */}
-      <div className="flex items-center justify-between px-2.5 py-1.5 rounded-xl bg-gradient-to-r from-amber-500/25 to-amber-500/5 border border-amber-500/40">
-        <span className="flex items-center gap-1.5 text-xs font-extrabold tracking-widest text-amber-300">
+      <div className="flex items-center justify-between px-2.5 py-1.5 rounded-xl bg-gradient-to-r from-violet-500/25 to-violet-500/5 border border-violet-500/40">
+        <span className="flex items-center gap-1.5 text-xs font-extrabold tracking-widest text-violet-300">
           <Volume2 size={14} />
           MASTER
         </span>
         <span
           className={`w-2.5 h-2.5 rounded-full ${
-            clipped ? "bg-rose-500 shadow-[0_0_10px_#f43f5e]" : "bg-emerald-400/70"
+            clipped ? "bg-rose-500 shadow-[0_0_10px_#f43f5e]" : "bg-indigo-400/70"
           }`}
           title={clipped ? "Limiter atuando no Master" : "Saída Master sem clipping"}
         />
@@ -58,7 +58,7 @@ export const MasterOutStrip: React.FC<MasterOutStripProps> = ({
           title="Inclui a voz do Microfone (já com Supressor AI, EQ e Compressor) direto na Saída Master (caixas/fones + Master)"
           className={`h-6 px-2 rounded-lg text-[9.5px] font-bold border flex items-center justify-center gap-1 transition-all ${
             master.include_mic_in_master
-              ? "bg-emerald-500/25 border-emerald-400 text-emerald-100 shadow-[0_0_10px_rgba(16,185,129,0.22)]"
+              ? "bg-indigo-500/25 border-violet-400 text-indigo-100 shadow-[0_0_10px_rgba(79,70,229,0.22)]"
               : "bg-[#0d121e] border-slate-800 text-slate-400 hover:text-slate-100 hover:border-slate-600"
           }`}
         >
@@ -86,7 +86,7 @@ export const MasterOutStrip: React.FC<MasterOutStripProps> = ({
           title="Define se o Fader MASTER controla apenas as saídas físicas (A1–A5) ou também os microfones virtuais (B1–B3)"
           className={`h-5 rounded-md text-[8.5px] font-bold border transition-all ${
             master.link_virtual_buses
-              ? "bg-amber-500/20 border-amber-400/60 text-amber-200"
+              ? "bg-violet-500/20 border-violet-400/60 text-violet-200"
               : "bg-[#0a0e16] border-slate-800/80 text-slate-500 hover:text-slate-300"
           }`}
         >
@@ -103,7 +103,7 @@ export const MasterOutStrip: React.FC<MasterOutStripProps> = ({
           max={1}
           defaultValue={0}
           step={0.05}
-          color="#fbbf24"
+          color="#7C3AED"
           size={30}
           formatValue={(v) =>
             Math.abs(v) < 0.04 ? "C" : v < 0 ? `L${Math.round(-v * 100)}` : `R${Math.round(v * 100)}`
@@ -114,7 +114,7 @@ export const MasterOutStrip: React.FC<MasterOutStripProps> = ({
           <span className="text-[8.5px] font-bold tracking-wider uppercase text-slate-500">PICO</span>
           <span
             className={`font-mono text-xs font-bold tabular-nums ${
-              clipped ? "text-rose-400" : "text-emerald-400"
+              clipped ? "text-rose-400" : "text-indigo-400"
             }`}
           >
             {peakDb}
@@ -142,7 +142,7 @@ export const MasterOutStrip: React.FC<MasterOutStripProps> = ({
           title="DIM: Atenua -20 dB instantaneamente"
           className={`h-7 rounded-lg text-[9.5px] font-bold border transition-all ${
             master.dim
-              ? "bg-amber-500/25 border-amber-400 text-amber-100"
+              ? "bg-violet-500/25 border-violet-400 text-violet-100"
               : "bg-[#111725] border-slate-800 text-slate-400 hover:text-slate-100"
           }`}
         >
@@ -166,7 +166,7 @@ export const MasterOutStrip: React.FC<MasterOutStripProps> = ({
           title="Limiter Master de proteção contra distorção"
           className={`h-7 rounded-lg flex items-center justify-center border transition-all ${
             master.limiter_enabled
-              ? "bg-emerald-500/20 border-emerald-400/70 text-emerald-200"
+              ? "bg-indigo-500/20 border-indigo-400/70 text-indigo-200"
               : "bg-[#111725] border-slate-800 text-slate-500 hover:text-slate-200"
           }`}
         >

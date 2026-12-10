@@ -73,7 +73,7 @@ export const PatchbayView: React.FC<PatchbayViewProps> = ({
 
             {state.strips.map((s, si) => {
               const y = 24 + si * 40;
-              const col = s.is_virtual ? "#22d3ee" : "#f59e0b";
+              const col = s.is_virtual ? "#06B6D4" : "#7C3AED";
               return (
                 <g key={`in-${si}`}>
                   <rect x={12} y={y - 14} width={160} height={28} rx={7} fill="#141c2d" stroke={col} strokeWidth={1.2} />
@@ -87,7 +87,7 @@ export const PatchbayView: React.FC<PatchbayViewProps> = ({
 
             {state.buses.map((b, bi) => {
               const y = 24 + bi * 40;
-              const col = b.is_virtual ? "#22d3ee" : "#f59e0b";
+              const col = b.is_virtual ? "#06B6D4" : "#7C3AED";
               return (
                 <g key={`bus-${bi}`}>
                   <circle cx={rightX} cy={y} r={4.5} fill={col} />
@@ -106,12 +106,12 @@ export const PatchbayView: React.FC<PatchbayViewProps> = ({
         <div className="rounded-2xl bg-[#111724] border border-slate-800/90 p-4 flex flex-col gap-3 shadow-lg">
           <div className="flex items-center justify-between border-b border-slate-800 pb-2.5">
             <span className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-100">
-              <Cpu size={15} className="text-emerald-400" /> Diagnóstico PipeWire
+              <Cpu size={15} className="text-indigo-400" /> Diagnóstico PipeWire
             </span>
             <button
               type="button"
               onClick={onRestartVirtualDevices}
-              className="h-7 px-3 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/70 text-amber-200 text-[11px] font-bold flex items-center gap-1.5"
+              className="h-7 px-3 rounded-lg bg-violet-500/20 hover:bg-violet-500/30 border border-violet-400/70 text-violet-200 text-[11px] font-bold flex items-center gap-1.5"
             >
               <RefreshCw size={12} /> Reiniciar Nós Virtuais
             </button>
@@ -120,7 +120,7 @@ export const PatchbayView: React.FC<PatchbayViewProps> = ({
             <div>Servidor de Áudio: <strong className="text-slate-100">{devices?.server_name ?? "Detectando..."}</strong></div>
             <div>
               Nós Virtuais:{" "}
-              <strong className={devices?.virtual_devices_ready ? "text-emerald-400" : "text-rose-400"}>
+              <strong className={devices?.virtual_devices_ready ? "text-indigo-400" : "text-rose-400"}>
                 {devices?.virtual_devices_ready ? "ATIVOS (VAIO / AUX / VAIO3 + Mic B1 / B2 / B3)" : "INATIVOS"}
               </strong>
             </div>

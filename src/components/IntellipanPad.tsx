@@ -52,7 +52,7 @@ export const IntellipanPad: React.FC<IntellipanPadProps> = ({
             type="button"
             className={`text-[8.5px] font-bold uppercase tracking-wide py-1 rounded-md transition-colors ${
               mode === m
-                ? "bg-amber-500/20 text-amber-300 border border-amber-500/40"
+                ? "bg-violet-500/20 text-violet-300 border border-violet-500/40"
                 : "bg-slate-900/80 text-slate-500 hover:text-slate-300 border border-transparent"
             }`}
             onClick={() => onModeChange(m)}
@@ -103,7 +103,7 @@ export const IntellipanPad: React.FC<IntellipanPadProps> = ({
         </span>
         <div
           style={{ left: `${leftPct}%`, top: `${topPct}%` }}
-          className="absolute w-3 h-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-amber-400 border-2 border-white shadow-[0_0_12px_#f59e0b] pointer-events-none"
+          className="absolute w-3 h-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-violet-400 border-2 border-white shadow-[0_0_12px_#7C3AED] pointer-events-none"
         />
       </div>
     </div>

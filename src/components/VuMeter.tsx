@@ -44,7 +44,7 @@ export const VuMeter: React.FC<VuMeterProps> = ({ peakL, peakR, grDb = 0, compac
             style={{
               height: `${pct}%`,
               background:
-                "linear-gradient(to top, #059669 0%, #10b981 55%, #f59e0b 82%, #f43f5e 97%)",
+                "linear-gradient(to top, #059669 0%, #4F46E5 55%, #7C3AED 82%, #f43f5e 97%)",
             }}
             className="absolute bottom-0 inset-x-0 rounded-[2px] transition-[height] duration-30"
           />
@@ -63,7 +63,7 @@ export const VuMeter: React.FC<VuMeterProps> = ({ peakL, peakR, grDb = 0, compac
         >
           <div
             style={{ height: `${grPct}%` }}
-            className="absolute top-0 inset-x-0 bg-amber-400 transition-[height] duration-50"
+            className="absolute top-0 inset-x-0 bg-violet-400 transition-[height] duration-50"
           />
         </div>
       )}

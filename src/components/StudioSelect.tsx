@@ -91,7 +91,7 @@ export const StudioSelect: React.FC<StudioSelectProps> = ({
 
   const ringFocus =
     accent === "amber"
-      ? "border-amber-500/35 hover:border-amber-400/60"
+      ? "border-violet-500/35 hover:border-violet-400/60"
       : accent === "cyan"
       ? "border-cyan-500/35 hover:border-cyan-400/60"
       : "border-slate-700/80 hover:border-slate-500/80";
@@ -111,7 +111,7 @@ export const StudioSelect: React.FC<StudioSelectProps> = ({
         <ChevronDown
           size={size === "xs" ? 11 : 13}
           className={`shrink-0 text-slate-400 transition-transform duration-150 ${
-            open ? "rotate-180 text-amber-400" : ""
+            open ? "rotate-180 text-violet-400" : ""
           }`}
         />
       </button>
@@ -144,7 +144,7 @@ export const StudioSelect: React.FC<StudioSelectProps> = ({
                     isSelected
                       ? accent === "cyan"
                         ? "bg-cyan-500/20 text-cyan-200 font-semibold"
-                        : "bg-amber-500/20 text-amber-200 font-semibold"
+                        : "bg-violet-500/20 text-violet-200 font-semibold"
                       : "text-slate-200 hover:bg-slate-800/80"
                   }`}
                 >
@@ -157,7 +157,7 @@ export const StudioSelect: React.FC<StudioSelectProps> = ({
                   {isSelected && (
                     <Check
                       size={13}
-                      className={accent === "cyan" ? "text-cyan-400 shrink-0" : "text-amber-400 shrink-0"}
+                      className={accent === "cyan" ? "text-cyan-400 shrink-0" : "text-violet-400 shrink-0"}
                     />
                   )}
                 </button>

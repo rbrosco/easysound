@@ -108,10 +108,10 @@ export const ChannelStrip: React.FC<ChannelStripProps> = ({
         isSof
           ? sofIsVirt
             ? "border-cyan-400/70 shadow-[0_0_20px_rgba(34,211,238,0.14)]"
-            : "border-amber-400/70 shadow-[0_0_20px_rgba(245,158,11,0.14)]"
+            : "border-violet-400/70 shadow-[0_0_20px_rgba(124,58,237,0.14)]"
           : strip.is_virtual
           ? "border-slate-800/90 hover:border-cyan-500/35"
-          : "border-slate-800/90 hover:border-amber-500/35"
+          : "border-slate-800/90 hover:border-violet-500/35"
       }`}
     >
       {/* Top Glowing Accent Bar */}
@@ -119,7 +119,7 @@ export const ChannelStrip: React.FC<ChannelStripProps> = ({
         className={`h-1 -mt-1 rounded-full transition-opacity ${
           strip.is_virtual
             ? "bg-gradient-to-r from-cyan-500/40 via-cyan-400 to-cyan-500/40"
-            : "bg-gradient-to-r from-amber-500/40 via-amber-400 to-amber-500/40"
+            : "bg-gradient-to-r from-violet-500/40 via-violet-400 to-violet-500/40"
         } ${isSignalHot ? "opacity-100 shadow-[0_0_10px_currentColor]" : "opacity-55"}`}
       />
 
@@ -130,7 +130,7 @@ export const ChannelStrip: React.FC<ChannelStripProps> = ({
             className={`w-7 h-7 shrink-0 rounded-lg flex items-center justify-center border ${
               strip.is_virtual
                 ? "bg-cyan-500/15 text-cyan-300 border-cyan-500/30"
-                : "bg-amber-500/15 text-amber-300 border-amber-500/30"
+                : "bg-violet-500/15 text-violet-300 border-violet-500/30"
             }`}
           >
             {renderIcon()}
@@ -151,7 +151,7 @@ export const ChannelStrip: React.FC<ChannelStripProps> = ({
               hasDspActive
                 ? strip.is_virtual
                   ? "bg-cyan-500/20 border-cyan-400/50 text-cyan-200"
-                  : "bg-amber-500/20 border-amber-400/50 text-amber-200"
+                  : "bg-violet-500/20 border-violet-400/50 text-violet-200"
                 : "bg-slate-900/80 border-slate-700/70 text-slate-400 hover:text-slate-100 hover:border-slate-500"
             }`}
           >
@@ -178,7 +178,7 @@ export const ChannelStrip: React.FC<ChannelStripProps> = ({
               title="Supressor de Ruído Neural RNNoise AI (mesmo motor do OBS Studio: remove ventoinha, teclado e chiado mantendo a voz limpa)"
               className={`h-6 px-2 rounded-lg text-[9.5px] font-bold border flex items-center justify-between transition-all ${
                 strip.rnnoise_enabled
-                  ? "bg-emerald-500/20 border-emerald-400/70 text-emerald-200 shadow-[0_0_10px_rgba(16,185,129,0.2)]"
+                  ? "bg-indigo-500/20 border-indigo-400/70 text-indigo-200 shadow-[0_0_10px_rgba(79,70,229,0.2)]"
                   : "bg-[#0a0e16] border-slate-800 text-slate-400 hover:text-slate-200 hover:border-slate-600"
               }`}
             >
@@ -192,8 +192,8 @@ export const ChannelStrip: React.FC<ChannelStripProps> = ({
                     <span
                       className={`w-1.5 h-1.5 rounded-full ${
                         vadProb > 0.45
-                          ? "bg-emerald-300 shadow-[0_0_6px_#6ee7b7]"
-                          : "bg-emerald-600/70"
+                          ? "bg-indigo-300 shadow-[0_0_6px_#6366F1]"
+                          : "bg-indigo-600/70"
                       }`}
                     />
                     {vadProb > 0.45 ? "VOZ" : "ON"}
@@ -235,7 +235,7 @@ export const ChannelStrip: React.FC<ChannelStripProps> = ({
                 max={12}
                 defaultValue={0}
                 step={0.5}
-                color="#22d3ee"
+                color="#06B6D4"
                 size={28}
                 formatValue={(v) => `${v > 0 ? "+" : ""}${v.toFixed(0)}`}
                 onChange={(eq_low) => patch({ eq_low })}
@@ -247,7 +247,7 @@ export const ChannelStrip: React.FC<ChannelStripProps> = ({
                 max={12}
                 defaultValue={0}
                 step={0.5}
-                color="#22d3ee"
+                color="#06B6D4"
                 size={28}
                 formatValue={(v) => `${v > 0 ? "+" : ""}${v.toFixed(0)}`}
                 onChange={(eq_mid) => patch({ eq_mid })}
@@ -259,7 +259,7 @@ export const ChannelStrip: React.FC<ChannelStripProps> = ({
                 max={12}
                 defaultValue={0}
                 step={0.5}
-                color="#22d3ee"
+                color="#06B6D4"
                 size={28}
                 formatValue={(v) => `${v > 0 ? "+" : ""}${v.toFixed(0)}`}
                 onChange={(eq_high) => patch({ eq_high })}
@@ -268,10 +268,10 @@ export const ChannelStrip: React.FC<ChannelStripProps> = ({
           )}
 
           <div className="grid grid-cols-4 gap-0.5 bg-[#0a0e17] border border-slate-800/80 rounded-xl py-1.5 px-1">
-            <RotaryKnob label="COMP" value={strip.compressor} min={0} max={10} color="#f59e0b" size={26} onChange={(compressor) => patch({ compressor })} />
-            <RotaryKnob label="GATE" value={strip.gate} min={0} max={10} color="#10b981" size={26} onChange={(gate) => patch({ gate })} />
+            <RotaryKnob label="COMP" value={strip.compressor} min={0} max={10} color="#7C3AED" size={26} onChange={(compressor) => patch({ compressor })} />
+            <RotaryKnob label="GATE" value={strip.gate} min={0} max={10} color="#4F46E5" size={26} onChange={(gate) => patch({ gate })} />
             <RotaryKnob label="REV" value={strip.reverb_send} min={0} max={10} color="#a78bfa" size={26} onChange={(reverb_send) => patch({ reverb_send })} />
-            <RotaryKnob label="DLY" value={strip.delay_send} min={0} max={10} color="#22d3ee" size={26} onChange={(delay_send) => patch({ delay_send })} />
+            <RotaryKnob label="DLY" value={strip.delay_send} min={0} max={10} color="#06B6D4" size={26} onChange={(delay_send) => patch({ delay_send })} />
           </div>
         </div>
       ) : (
@@ -283,7 +283,7 @@ export const ChannelStrip: React.FC<ChannelStripProps> = ({
                 value={strip.compressor}
                 min={0}
                 max={10}
-                color="#f59e0b"
+                color="#7C3AED"
                 size={32}
                 onChange={(compressor) => patch({ compressor })}
               />
@@ -292,7 +292,7 @@ export const ChannelStrip: React.FC<ChannelStripProps> = ({
                 value={strip.gate}
                 min={0}
                 max={10}
-                color="#10b981"
+                color="#4F46E5"
                 size={32}
                 onChange={(gate) => patch({ gate })}
               />
@@ -305,7 +305,7 @@ export const ChannelStrip: React.FC<ChannelStripProps> = ({
                 min={-12}
                 max={12}
                 step={0.5}
-                color="#22d3ee"
+                color="#06B6D4"
                 size={32}
                 formatValue={(v) => `${v > 0 ? "+" : ""}${v.toFixed(0)}`}
                 onChange={(eq_low) => patch({ eq_low })}
@@ -316,7 +316,7 @@ export const ChannelStrip: React.FC<ChannelStripProps> = ({
                 min={-12}
                 max={12}
                 step={0.5}
-                color="#22d3ee"
+                color="#06B6D4"
                 size={32}
                 formatValue={(v) => `${v > 0 ? "+" : ""}${v.toFixed(0)}`}
                 onChange={(eq_high) => patch({ eq_high })}
@@ -340,7 +340,7 @@ export const ChannelStrip: React.FC<ChannelStripProps> = ({
               title={`Enviar "${strip.name}" para a saída física ${lbl}`}
               className={`h-6 rounded-md font-mono text-[9.5px] font-bold border transition-all ${
                 strip.routes[idx]
-                  ? "bg-amber-500/25 border-amber-400 text-amber-200 shadow-[0_0_10px_rgba(245,158,11,0.28)]"
+                  ? "bg-violet-500/25 border-violet-400 text-violet-200 shadow-[0_0_10px_rgba(245,158,11,0.28)]"
                   : "bg-[#121826] border-slate-800 text-slate-500 hover:text-slate-200 hover:border-slate-600"
               }`}
             >
@@ -414,7 +414,7 @@ export const ChannelStrip: React.FC<ChannelStripProps> = ({
           onClick={() => patch({ mute: !strip.mute })}
           className={`h-7 rounded-lg text-[10px] font-bold border flex items-center justify-center gap-1 transition-all ${
             strip.mute
-              ? "bg-rose-500/25 border-rose-500 text-rose-100 shadow-[0_0_12px_rgba(244,63,94,0.35)]"
+              ? "bg-rose-500/25 border-rose-500 text-rose-100 shadow-[0_0_12px_rgba(124,58,237,0.35)]"
               : "bg-[#111725] border-slate-800 text-slate-400 hover:text-slate-100 hover:border-slate-600"
           }`}
         >

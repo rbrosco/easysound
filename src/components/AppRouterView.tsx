@@ -37,7 +37,7 @@ export const AppRouterView: React.FC<AppRouterViewProps> = ({
       <div className="rounded-2xl bg-[#111724] border border-slate-800/90 p-4 flex flex-col gap-3 shadow-lg ring-1 ring-white/[0.04]">
         <div className="flex items-center justify-between border-b border-slate-800/80 pb-3">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-xl bg-amber-500/15 border border-amber-500/35 flex items-center justify-center text-amber-300">
+            <div className="w-8 h-8 rounded-xl bg-violet-500/15 border border-violet-500/35 flex items-center justify-center text-violet-300">
               <Speaker size={16} />
             </div>
             <div>
@@ -72,7 +72,7 @@ export const AppRouterView: React.FC<AppRouterViewProps> = ({
           <button
             type="button"
             onClick={() => onSetDefaultSource("easysound_b1")}
-            className="h-9 px-3.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/50 text-amber-200 text-xs font-semibold flex items-center gap-2 transition-colors"
+            className="h-9 px-3.5 rounded-xl bg-violet-500/15 hover:bg-violet-500/25 border border-violet-500/50 text-violet-200 text-xs font-semibold flex items-center gap-2 transition-colors"
           >
             <Mic size={14} /> Microfone Padrão → EasySound Mic B1
           </button>
@@ -155,7 +155,7 @@ export const AppRouterView: React.FC<AppRouterViewProps> = ({
                         title={`Enviar direto para ${hw.description}`}
                         className={`h-7 px-2.5 rounded-lg text-[11px] font-semibold border transition-all ${
                           active
-                            ? "bg-amber-500/25 border-amber-400 text-amber-100"
+                            ? "bg-violet-500/25 border-violet-400 text-violet-100"
                             : "bg-slate-900 border-slate-700/80 text-slate-400 hover:text-slate-200"
                         }`}
                       >
