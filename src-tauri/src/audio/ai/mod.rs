@@ -30,6 +30,9 @@ pub mod noise_sup;
 pub mod speech_music;
 pub mod stem_sep;
 
+pub use stem_sep::StemGains;
+pub use stem_sep::Stems;
+
 use serde::{Deserialize, Serialize};
 
 /// Unique id for each AI function, matching the UI toggle set.
