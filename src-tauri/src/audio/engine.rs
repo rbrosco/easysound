@@ -371,7 +371,7 @@ fn run_dsp_loop(
     let block_dur = Duration::from_nanos((BLOCK_SIZE as u64 * 1_000_000_000) / ENGINE_SAMPLE_RATE as u64);
 
     let mut strip_dsps: Vec<StripDsp> = (0..NUM_STRIPS)
-        .map(|i| StripDsp::new(fs, i < 5))
+        .map(|i| StripDsp::new(fs, true))
         .collect();
     let mut bus_eqs: Vec<BusEq15> = (0..NUM_BUSES).map(|_| BusEq15::new(fs)).collect();
     let mut bus_smooth_gain = [1.0_f32; NUM_BUSES];

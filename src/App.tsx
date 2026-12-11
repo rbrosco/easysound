@@ -6,6 +6,7 @@ import {
   Network,
   Radio,
   Save,
+  Settings,
   Sliders,
   SlidersVertical,
   Sparkles,
@@ -22,10 +23,13 @@ import { MasterOutStrip } from "./components/MasterOutStrip";
 import { PatchbayView } from "./components/PatchbayView";
 import { SpectrumBridge } from "./components/SpectrumBridge";
 import { StripInspectorModal } from "./components/StripInspectorModal";
+import { SettingsView } from "./components/SettingsView";
 import { StudioSelect } from "./components/StudioSelect";
 import {
   BUS_LABELS,
   EMPTY_TELEMETRY,
+  THEME_PRESETS,
+  type AppConfig,
   type AppStreamInfo,
   type AudioDevicesSnapshot,
   type AudioTelemetry,
@@ -37,9 +41,16 @@ import {
   type MixerState,
   type SoundpadSlot,
   type StripState,
+  type ThemeColors,
 } from "./types/mixer";
 
-type TabId = "console" | "router" | "eqfx" | "macros" | "patchbay";
+type TabId =
+  | "console"
+  | "router"
+  | "eqfx"
+  | "macros"
+  | "patchbay"
+  | "settings";
 type LayoutMode = "studio" | "potato";
 
 export const App: React.FC = () => {
@@ -48,6 +59,28 @@ export const App: React.FC = () => {
   const [streams, setStreams] = useState<AppStreamInfo[]>([]);
   const [presets, setPresets] = useState<string[]>([]);
   const [telemetry, setTelemetry] = useState<AudioTelemetry>(EMPTY_TELEMETRY);
+  const [appConfig, setAppConfig] = useState<AppConfig | null>(null);
+  const [isAppConfigLoading, setIsAppConfigLoading] = useState(true);
+
+  /* Aplica as cores do tema nas variáveis CSS do :root (sobrepõe console.css sem redesenhar o visual). */
+  const applyTheme = useCallback(
+    (colors: ThemeColors, themeId: string) => {
+      const root = document.documentElement;
+      root.style.setProperty("--es-deep-violet", colors.accent);
+      root.style.setProperty("--es-deep-violet-light", colors.accent);
+      root.style.setProperty("--es-deep-violet-dim", colors.accent);
+      root.style.setProperty("--es-royal-indigo-light", colors.accent_hover);
+      root.style.setProperty("--es-electric-blue", colors.accent);
+      root.style.setProperty("--es-bg-surface", colors.bg_surface);
+      root.style.setProperty("--es-bg-panel", colors.bg_panel);
+      root.style.setProperty("--es-bg-panel-strong", colors.bg_panel_strong);
+      root.style.setProperty("--es-text", colors.text);
+      root.style.setProperty("--es-text-dim", colors.text_dim);
+      root.style.setProperty("--es-border", colors.border);
+      root.setAttribute("data-theme", themeId);
+    },
+    []
+  );
 
   const [activeTab, setActiveTab] = useState<TabId>("console");
   const [layoutMode, setLayoutMode] = useState<LayoutMode>("studio");
@@ -66,6 +99,11 @@ export const App: React.FC = () => {
     }, 3000);
   }, []);
 
+  const themeColorsFor = (id: string): ThemeColors => {
+    const found = THEME_PRESETS.find((t) => t.id === id);
+    return found ? found.colors : THEME_PRESETS[0].colors;
+  };
+
   const refreshStreamsAndDevices = useCallback(async () => {
     try {
       const [devs, appList] = await Promise.all([api.getAudioDevices(), api.listAppStreams()]);
@@ -80,17 +118,22 @@ export const App: React.FC = () => {
     let mounted = true;
     (async () => {
       try {
-        const [st, devs, appList, presetList] = await Promise.all([
+        const [st, devs, appList, presetList, cfg] = await Promise.all([
           api.getMixerState(),
           api.getAudioDevices(),
           api.listAppStreams(),
           api.listPresets(),
+          api.getAppConfig(),
         ]);
         if (!mounted) return;
         setState(st);
         setDevices(devs);
         setStreams(appList);
         setPresets(presetList);
+        setAppConfig(cfg);
+        setIsAppConfigLoading(false);
+        const colors = cfg.custom_theme ?? themeColorsFor(cfg.theme);
+        applyTheme(colors, cfg.theme);
       } catch (e) {
         console.error("Initialization error:", e);
       }
@@ -287,6 +330,7 @@ export const App: React.FC = () => {
     { id: "eqfx", label: "EQ & Efeitos", icon: <Sliders size={14} /> },
     { id: "macros", label: "Macros & Pads", icon: <Zap size={14} /> },
     { id: "patchbay", label: "Conexões", icon: <Network size={14} /> },
+    { id: "settings", label: "Configurações", icon: <Settings size={14} /> },
   ];
 
   return (
@@ -752,6 +796,23 @@ export const App: React.FC = () => {
               }
             }}
           />
+        )}
+
+        {activeTab === "settings" && (
+          <div className="flex-1 min-h-0 overflow-y-auto p-6">
+            {isAppConfigLoading ? (
+              <div className="flex-1 flex flex-col items-center justify-center">
+                <div className="w-8 h-8 rounded-full bg-violet-500/20 flex items-center justify-center text-violet-400 mb-3">
+                  <Settings size={20} />
+                </div>
+                <div className="text-xs text-slate-400">
+                  Carregando configurações…
+                </div>
+              </div>
+            ) : (
+              <SettingsView onNotify={notify} applyTheme={applyTheme} />
+            )}
+          </div>
         )}
       </main>
 

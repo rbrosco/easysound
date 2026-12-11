@@ -1,4 +1,5 @@
 mod audio;
+mod config;
 mod presets;
 mod state;
 
@@ -9,6 +10,7 @@ use tauri::{Emitter, Manager, State};
 
 use crate::audio::engine::AudioEngine;
 use crate::audio::pulse_ctl;
+use crate::config::{load_app_config, AppConfig};
 use crate::state::{
     AppStreamInfo, AudioDevicesSnapshot, BusState, DeckConfig, FxState, MacroAction, MacroButton,
     MasterState, MixerState, SoundpadSlot, StripState,
@@ -353,10 +355,25 @@ fn import_state_json(rt: State<'_, AppRuntime>, json: String) -> Result<MixerSta
     Ok(imported)
 }
 
+/// Retorna as preferências de aplicação (bandeja, tema, etc.).
+#[tauri::command]
+fn get_app_config() -> AppConfig {
+    load_app_config()
+}
+
+/// Persiste as preferências de aplicação (iniciar na bandeja, minimizar para bandeja, tema).
+#[tauri::command]
+fn save_app_config(rt: State<'_, AppRuntime>, cfg: AppConfig) -> Result<(), String> {
+    let _ = rt; // mantido para assinatura consistente com outros comandos de estado
+    crate::config::save_app_config(&cfg)?;
+    Ok(())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     env_logger::init();
     let initial_state = presets::load_persisted_state();
+    let app_cfg = load_app_config();
     let engine = Arc::new(AudioEngine::new(initial_state));
     let engine_for_setup = Arc::clone(&engine);
     let engine_for_exit = Arc::clone(&engine);
@@ -368,6 +385,14 @@ pub fn run() {
         .setup(move |app| {
             let handle = app.handle().clone();
             engine_for_setup.start(handle.clone());
+
+            // Quando "Iniciar na bandeja" está ativo, a janela principal começa escondida
+            // e só é acessível pelo ícone da bandeja do sistema.
+            if app_cfg.start_in_tray {
+                if let Some(w) = app.get_webview_window("main") {
+                    let _ = w.hide();
+                }
+            }
 
             // Build System Tray
             let show_item = MenuItem::with_id(app, "show", "Abrir EasySound Pro", true, None::<&str>)?;
@@ -429,13 +454,16 @@ pub fn run() {
             Ok(())
         })
         .on_window_event(move |window, event| {
-            // Minimize-to-tray: ao clicar em "X" da janela principal, esconde a
-            // janela e mantém o app rodando na bandeja do sistema. O encerramento
-            // completo só acontece pelo item "Sair" do menu da bandeja.
+            // Comportamento ao clicar em "X": esconde para bandeja ou encerra,
+            // conforme a preferência "Minimizar para bandeja ao fechar".
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
                 if window.label() == "main" {
-                    api.prevent_close();
-                    let _ = window.hide();
+                    let cfg = load_app_config();
+                    if cfg.minimize_to_tray {
+                        api.prevent_close();
+                        let _ = window.hide();
+                    }
+                    // Quando minimize_to_tray == false, deixa o close prosseguir (encerra o app).
                 }
             }
         })
@@ -469,6 +497,8 @@ pub fn run() {
             save_preset,
             export_state_json,
             import_state_json,
+            get_app_config,
+            save_app_config,
         ])
         .build(tauri::generate_context!())
         .expect("Error while building EasySound Pro")
