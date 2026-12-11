@@ -2,7 +2,8 @@ use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::PathBuf;
 
-use crate::state::MixerState; // apenas para reutilizar config_dir lógica via presets não é possível (privado). Mantemos próprio.
+// NOTE: `crate::state::MixerState` não é reutilizado aqui (config_dir é privado em
+// presets.rs), então este módulo mantém sua própria resolução de diretório de config.
 
 /// Cores de um tema customizado do EasySound Pro (paleta roxo/azul base).
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]

@@ -10,7 +10,7 @@ use tauri::{Emitter, Manager, State};
 
 use crate::audio::engine::AudioEngine;
 use crate::audio::pulse_ctl;
-use crate::config::{load_app_config, save_app_config, AppConfig};
+use crate::config::{load_app_config, AppConfig};
 use crate::state::{
     AppStreamInfo, AudioDevicesSnapshot, BusState, DeckConfig, FxState, MacroAction, MacroButton,
     MasterState, MixerState, SoundpadSlot, StripState,
@@ -365,7 +365,7 @@ fn get_app_config() -> AppConfig {
 #[tauri::command]
 fn save_app_config(rt: State<'_, AppRuntime>, cfg: AppConfig) -> Result<(), String> {
     let _ = rt; // mantido para assinatura consistente com outros comandos de estado
-    save_app_config(&cfg)?;
+    crate::config::save_app_config(&cfg)?;
     Ok(())
 }
 
