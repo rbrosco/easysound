@@ -79,7 +79,9 @@ export const ChannelStrip: React.FC<ChannelStripProps> = ({
   };
 
   const virtualTag = strip.id === 5 ? "VAIO" : strip.id === 6 ? "AUX" : "VAIO3";
+  const aiActiveCount = (strip.ai?.enabled ?? []).filter(Boolean).length;
   const hasDspActive =
+    aiActiveCount > 0 ||
     strip.compressor > 0.1 ||
     strip.gate > 0.1 ||
     strip.reverb_send > 0.1 ||

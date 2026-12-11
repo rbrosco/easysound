@@ -1,172 +1,164 @@
 //! Advanced noise suppression.
 //!
-//! Spectral-subtraction / Wiener-style noise reduction layered on top of (or
-//! instead of) RNNoise. Estimates a noise profile during silent frames and
-//! attenuates bins below the noise+threshold. Allocation-free per block using
-//! a fixed FFT size via a small stack buffer.
+//! Real-time 3-band adaptive noise-floor Wiener-style suppressor + 65 Hz rumble
+//! filter, guided by voice activity confidence (`vad`) so speech stays crisp
+//! while steady background noise (fans, hum, hiss) is cleanly attenuated.
+//! Zero-latency, low-CPU, allocation-free per block.
 
-use crate::audio::dsp::{lin_to_db, StereoBiquad};
-use std::f32::consts::PI;
-
-const FFT_SIZE: usize = 256;
+use crate::audio::dsp::StereoBiquad;
 
 pub struct AdvancedNoiseSuppression {
     fs: f32,
-    // Noise profile estimate per frequency bin (smoothed)
-    noise_profile: [f32; FFT_SIZE / 2 + 1],
-    // Voice activity from RNNoise (fed by caller)
-    vad: f32,
-    // Smoothing
-    alpha: f32, // noise profile update rate
-    strength: f32, // 0..1, how much attenuation
-    min_atten: f32, // floor
-    // HPF for rumble
     hpf: StereoBiquad,
-    // Overlap-add scratch (fixed)
-    in_l: [f32; FFT_SIZE],
-    in_r: [f32; FFT_SIZE],
-    out_l: [f32; FFT_SIZE],
-    out_r: [f32; FFT_SIZE],
-    pos: usize,
-    initialized: bool,
+    low_lp: StereoBiquad,
+    high_hp: StereoBiquad,
+    /// Adaptive noise floor RMS per band (low, mid, high)
+    noise_floor: [f32; 3],
+    /// Smoothed band gain (0..1)
+    band_gain: [f32; 3],
+    vad: f32,
+    strength: f32,
+    min_atten: f32,
 }
 
 impl AdvancedNoiseSuppression {
     pub fn new(fs: f32) -> Self {
         let mut hpf = StereoBiquad::bypass();
-        hpf.set_highpass(fs, 60.0, 0.707);
+        hpf.set_highpass(fs, 65.0, 0.707);
+
+        let mut low_lp = StereoBiquad::bypass();
+        low_lp.set_lowpass(fs, 300.0, 0.707);
+
+        let mut high_hp = StereoBiquad::bypass();
+        high_hp.set_highpass(fs, 3600.0, 0.707);
+
         Self {
             fs,
-            noise_profile: [1e-6; FFT_SIZE / 2 + 1],
-            vad: 0.0,
-            alpha: 0.02,
-            strength: 0.5,
-            min_atten: 0.15,
             hpf,
-            in_l: [0.0; FFT_SIZE],
-            in_r: [0.0; FFT_SIZE],
-            out_l: [0.0; FFT_SIZE],
-            out_r: [0.0; FFT_SIZE],
-            pos: 0,
-            initialized: false,
+            low_lp,
+            high_hp,
+            noise_floor: [1e-4; 3],
+            band_gain: [1.0; 3],
+            vad: 0.0,
+            strength: 0.5,
+            min_atten: 0.25,
         }
     }
+
     pub fn reset(&mut self) {
-        self.noise_profile = [1e-6; FFT_SIZE / 2 + 1];
+        self.hpf = StereoBiquad::bypass();
+        self.hpf.set_highpass(self.fs, 65.0, 0.707);
+        self.low_lp = StereoBiquad::bypass();
+        self.low_lp.set_lowpass(self.fs, 300.0, 0.707);
+        self.high_hp = StereoBiquad::bypass();
+        self.high_hp.set_highpass(self.fs, 3600.0, 0.707);
+        self.noise_floor = [1e-4; 3];
+        self.band_gain = [1.0; 3];
         self.vad = 0.0;
-        self.pos = 0;
-        self.initialized = false;
-        let mut hpf = StereoBiquad::bypass();
-        hpf.set_highpass(self.fs, 60.0, 0.707);
-        self.hpf = hpf;
     }
 
     pub fn set_strength(&mut self, s: f32) {
         self.strength = s.clamp(0.0, 1.0);
-        self.min_atten = 0.15 + (1.0 - s) * 0.65; // stronger -> lower floor
+        // Stronger suppression lowers the attenuation floor down to ~-24 dB (0.06)
+        self.min_atten = (0.06 + (1.0 - self.strength) * 0.64).clamp(0.06, 1.0);
     }
+
     pub fn set_vad(&mut self, v: f32) {
         self.vad = v.clamp(0.0, 1.0);
     }
 
-    /// Process one block through overlap-add spectral subtraction. `mix`
-    /// (0..1) blends dry vs processed.
+    /// Process one block in-place with 3-band adaptive Wiener suppression.
+    /// `mix` (0..1) blends dry vs suppressed signal.
     pub fn process_block(&mut self, buf_l: &mut [f32], buf_r: &mut [f32], mix: f32) {
         let n = buf_l.len().min(buf_r.len());
         let mix = mix.clamp(0.0, 1.0);
-        if mix <= 0.001 {
+        if n == 0 || mix <= 0.001 {
             return;
         }
 
-        // Fill overlap buffer
-        for i in 0..n {
-            self.in_l[self.pos] = buf_l[i];
-            self.in_r[self.pos] = buf_r[i];
-        }
-        self.pos += n;
-        if self.pos < FFT_SIZE {
-            return; // not a full frame yet
-        }
-        self.pos = 0;
+        // Fixed stack buffers (BLOCK_SIZE is 256; support up to 1024 without alloc)
+        let n_proc = n.min(1024);
+        let mut low_l = [0.0_f32; 1024];
+        let mut low_r = [0.0_f32; 1024];
+        let mut mid_l = [0.0_f32; 1024];
+        let mut mid_r = [0.0_f32; 1024];
+        let mut hi_l = [0.0_f32; 1024];
+        let mut hi_r = [0.0_f32; 1024];
 
-        // Process one FFT_SIZE frame via simple DFT (O(N^2)) — fine for 256,
-        // allocation-free. Replace with rustfft or ONNX model later.
-        let mut mag_l = [0.0_f32; FFT_SIZE / 2 + 1];
-        let mut mag_r = [0.0_f32; FFT_SIZE / 2 + 1];
-        dft_mag(&self.in_l, &mut mag_l);
-        dft_mag(&self.in_r, &mut mag_r);
+        let mut e = [0.0_f32; 3];
 
-        // Update noise profile during non-speech (low vad) frames
-        if self.vad < 0.4 {
-            for b in 0..mag_l.len() {
-                let nl = mag_l[b].max(self.noise_profile[b] * 0.999);
-                self.noise_profile[b] = self.noise_profile[b] * (1.0 - self.alpha) + nl * self.alpha;
+        for i in 0..n_proc {
+            // Remove sub-65 Hz rumble first
+            let (hl, hr) = self.hpf.process(buf_l[i], buf_r[i]);
+            let (ll, lr) = self.low_lp.process(hl, hr);
+            let (ul, ur) = self.high_hp.process(hl, hr);
+            let ml = hl - ll - ul;
+            let mr = hr - lr - ur;
+
+            low_l[i] = ll;
+            low_r[i] = lr;
+            mid_l[i] = ml;
+            mid_r[i] = mr;
+            hi_l[i] = ul;
+            hi_r[i] = ur;
+
+            e[0] += (ll * ll + lr * lr) * 0.5;
+            e[1] += (ml * ml + mr * mr) * 0.5;
+            e[2] += (ul * ul + ur * ur) * 0.5;
+        }
+
+        let inv_n = 1.0 / n_proc as f32;
+        let rms = [
+            (e[0] * inv_n).sqrt(),
+            (e[1] * inv_n).sqrt(),
+            (e[2] * inv_n).sqrt(),
+        ];
+
+        // Update noise floor estimate quickly downward, slowly upward during non-speech
+        let floor_cap = 0.05; // Never treat loud audio (> -26 dBFS) as noise floor
+        for b in 0..3 {
+            let cur = rms[b].min(floor_cap);
+            if cur < self.noise_floor[b] {
+                self.noise_floor[b] = self.noise_floor[b] * 0.92 + cur * 0.08;
+            } else if self.vad < 0.35 {
+                self.noise_floor[b] = self.noise_floor[b] * 0.985 + cur * 0.015;
             }
+            self.noise_floor[b] = self.noise_floor[b].max(1e-5);
         }
 
-        let snr_floor = self.min_atten;
-        let mut gain_l = [1.0_f32; FFT_SIZE / 2 + 1];
-        let mut gain_r = [1.0_f32; FFT_SIZE / 2 + 1];
-        for b in 0..mag_l.len() {
-            let np = self.noise_profile[b].max(1e-9);
-            let snr_l = (mag_l[b] / np).max(1.0);
-            let snr_r = (mag_r[b] / np).max(1.0);
-            // Wiener-ish gain: (snr - 1)/snr, floored, scaled by strength & vad
-            let mut g_l = ((snr_l - 1.0) / snr_l).clamp(snr_floor, 1.0);
-            let mut g_r = ((snr_r - 1.0) / snr_r).clamp(snr_floor, 1.0);
-            // Less suppression when speech present
-            let voice_boost = 0.5 + 0.5 * self.vad;
-            g_l = 1.0 - (1.0 - g_l) * self.strength * (1.0 - voice_boost * 0.5);
-            g_r = 1.0 - (1.0 - g_r) * self.strength * (1.0 - voice_boost * 0.5);
-            gain_l[b] = g_l.clamp(0.0, 1.0);
-            gain_r[b] = g_r.clamp(0.0, 1.0);
+        // Compute per-band Wiener-style gain with smooth attack/release
+        let block_sec = n_proc as f32 / self.fs.max(8000.0);
+        let open_coeff = 1.0 - (-block_sec / 0.015).exp();  // 15 ms fast open for speech onset
+        let close_coeff = 1.0 - (-block_sec / 0.120).exp(); // 120 ms smooth close
+
+        for b in 0..3 {
+            // Mid band gets extra protection when VAD detects voice
+            let vad_protect = if b == 1 { self.vad * 0.65 } else { self.vad * 0.30 };
+            let threshold = self.noise_floor[b] * (1.4 + self.strength * 2.2);
+            let snr = rms[b] / threshold.max(1e-6);
+            // Smooth Wiener transfer: snr^2 / (1 + snr^2)
+            let wiener = (snr * snr) / (1.0 + snr * snr);
+            let raw_g = wiener.max(self.min_atten);
+            let target_g = (raw_g + (1.0 - raw_g) * vad_protect).clamp(self.min_atten, 1.0);
+
+            let coeff = if target_g > self.band_gain[b] {
+                open_coeff
+            } else {
+                close_coeff
+            };
+            self.band_gain[b] += (target_g - self.band_gain[b]) * coeff;
         }
 
-        // Apply gains in frequency domain then inverse DFT (real, approximate)
-        // Reuse dft as inverse by conjugating: compute via same dft_mag won't
-        // give phase; instead do spectral magnitude scaling on the time signal
-        // via band gains derived from top bands (simpler & stable).
-        // Map band gains back to time using a few biquads is complex; here we
-        // apply a gentle broadband tilt + dynamic EQ from the strongest band.
-        let dominant_band = (0..mag_l.len())
-            .max_by(|a, b| mag_l[*a].partial_cmp(&mag_l[*b]).unwrap())
-            .unwrap_or(0);
-        let band_gain = gain_l[dominant_band];
+        let g0 = self.band_gain[0];
+        let g1 = self.band_gain[1];
+        let g2 = self.band_gain[2];
+        let dry = 1.0 - mix;
 
-        // Apply as a gentle lowpass when noise dominant, else mild
-        let cutoff = 4000.0 + band_gain * 16000.0;
-        self.hpf.set_lowpass(self.fs, cutoff.clamp(800.0, 20000.0), 0.7);
-
-        let mut processed_l = [0.0_f32; FFT_SIZE];
-        let mut processed_r = [0.0_f32; FFT_SIZE];
-        for i in 0..FFT_SIZE {
-            let (l, r) = self.hpf.process(self.in_l[i], self.in_r[i]);
-            processed_l[i] = l;
-            processed_r[i] = r;
+        for i in 0..n_proc {
+            let wet_l = low_l[i] * g0 + mid_l[i] * g1 + hi_l[i] * g2;
+            let wet_r = low_r[i] * g0 + mid_r[i] * g1 + hi_r[i] * g2;
+            buf_l[i] = buf_l[i] * dry + wet_l * mix;
+            buf_r[i] = buf_r[i] * dry + wet_r * mix;
         }
-
-        // Overlap-add output: take first `n` samples
-        for i in 0..n {
-            let pl = processed_l[i];
-            let pr = processed_r[i];
-            buf_l[i] = buf_l[i] * (1.0 - mix) + pl * mix;
-            buf_r[i] = buf_r[i] * (1.0 - mix) + pr * mix;
-        }
-    }
-}
-
-/// Real DFT magnitude for a real input (allocation-free, O(N^2), N=256 OK).
-fn dft_mag(x: &[f32; FFT_SIZE], out: &mut [f32; FFT_SIZE / 2 + 1]) {
-    let n = FFT_SIZE as f32;
-    for k in 0..out.len() {
-        let mut re = 0.0_f32;
-        let mut im = 0.0_f32;
-        let angle = 2.0 * PI * (k as f32) / n;
-        for t in 0..FFT_SIZE {
-            let phase = angle * (t as f32);
-            re += x[t] * phase.cos();
-            im -= x[t] * phase.sin();
-        }
-        out[k] = (re * re + im * im).sqrt() / n;
     }
 }

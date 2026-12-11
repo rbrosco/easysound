@@ -524,6 +524,24 @@ fn ai_set_aec_depth(rt: State<'_, AppRuntime>, strip_id: usize, depth_db: f32) -
 }
 
 #[tauri::command]
+fn ai_set_master_enabled(
+    rt: State<'_, AppRuntime>,
+    function_idx: usize,
+    enabled: bool,
+) -> Result<MixerState, String> {
+    if function_idx >= AiFunction::COUNT {
+        return Err("Invalid AI function index".into());
+    }
+    let snapshot = {
+        let mut st = rt.engine.state.write();
+        st.master.ai.enabled[function_idx] = enabled;
+        st.clone()
+    };
+    let _ = presets::save_persisted_state(&snapshot);
+    Ok(snapshot)
+}
+
+#[tauri::command]
 fn ai_set_mastering(
     rt: State<'_, AppRuntime>,
     preset_idx: usize,
@@ -693,6 +711,7 @@ pub fn run() {
             get_app_config,
             save_app_config,
             ai_set_strip_enabled,
+            ai_set_master_enabled,
             ai_set_stem_gains,
             ai_set_auto_mix_target,
             ai_set_loudness_target,

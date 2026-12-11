@@ -1,6 +1,6 @@
 import React from "react";
-import { Mic, Radio, ShieldCheck, Volume2, VolumeX } from "lucide-react";
-import type { MasterState } from "../types/mixer";
+import { BrainCircuit, Mic, Radio, ShieldCheck, Volume2, VolumeX } from "lucide-react";
+import { AI_FUNCTION, type MasterState } from "../types/mixer";
 import { Fader } from "./Fader";
 import { RotaryKnob } from "./RotaryKnob";
 import { VuMeter } from "./VuMeter";
@@ -11,6 +11,7 @@ interface MasterOutStripProps {
   peakR: number;
   clipped: boolean;
   onChange: (next: MasterState) => void;
+  onOpenAiStudio?: () => void;
 }
 
 export const MasterOutStrip: React.FC<MasterOutStripProps> = ({
@@ -19,8 +20,13 @@ export const MasterOutStrip: React.FC<MasterOutStripProps> = ({
   peakR,
   clipped,
   onChange,
+  onOpenAiStudio,
 }) => {
   const patch = (p: Partial<MasterState>) => onChange({ ...master, ...p });
+  const masterAiActive = Boolean(
+    master.ai?.enabled?.[AI_FUNCTION.MASTERING] ||
+      master.ai?.enabled?.[AI_FUNCTION.LOUDNESS]
+  );
 
   const peakDb = (() => {
     const pk = Math.max(peakL, peakR);
@@ -92,6 +98,22 @@ export const MasterOutStrip: React.FC<MasterOutStripProps> = ({
         >
           {master.link_virtual_buses ? "Fader: A1–A5 + B1–B3" : "Fader: Saídas A1–A5"}
         </button>
+
+        {onOpenAiStudio && (
+          <button
+            type="button"
+            onClick={onOpenAiStudio}
+            title="Abrir IA Studio (Mastering IA, Loudness Master, Stems, Auto-Mix, AEC e mais)"
+            className={`h-6 px-2 rounded-lg text-[9.5px] font-bold border flex items-center justify-center gap-1 transition-all ${
+              masterAiActive
+                ? "bg-violet-500/30 border-violet-400 text-violet-100 shadow-[0_0_12px_rgba(124,58,237,0.3)]"
+                : "bg-[#0d121e] border-slate-800 text-slate-400 hover:text-violet-200 hover:border-violet-500/50"
+            }`}
+          >
+            <BrainCircuit size={10} />
+            {masterAiActive ? "MASTER IA: ON" : "IA STUDIO"}
+          </button>
+        )}
       </div>
 
       {/* Balance + Peak Readout */}

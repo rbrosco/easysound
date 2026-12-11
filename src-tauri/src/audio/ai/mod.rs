@@ -21,6 +21,8 @@
 //!   at 48 kHz), a lightweight classical-DSP realization is provided that
 //!   embodies the function, with a clear extension point for a model backend.
 
+#![allow(dead_code)]
+
 pub mod aec;
 pub mod auto_eq;
 pub mod auto_mix;
@@ -30,8 +32,8 @@ pub mod noise_sup;
 pub mod speech_music;
 pub mod stem_sep;
 
-pub use stem_sep::StemGains;
-pub use stem_sep::Stems;
+#[allow(unused_imports)]
+pub use stem_sep::{StemGains, Stems};
 
 use serde::{Deserialize, Serialize};
 
@@ -93,6 +95,7 @@ impl AiFunction {
 
 /// Per-strip AI runtime state. Stored in `StripState.ai` and reset per preset.
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
 pub struct StripAiState {
     pub enabled: [bool; AiFunction::COUNT],
     // Stem separation: current stem gains (applied to the strip output)
@@ -151,6 +154,7 @@ impl Default for StripAiState {
 
 /// Master-bus AI state.
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
 pub struct MasterAiState {
     pub enabled: [bool; AiFunction::COUNT],
     pub loudness_target_lufs: f32,
@@ -265,5 +269,116 @@ impl AiChain {
         self.noise_sup.reset();
         self.aec.reset();
         self.mastering.reset();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::f32::consts::PI;
+
+    fn sine_block(freq: f32, amp: f32, fs: f32, n: usize, phase_offset: usize) -> Vec<f32> {
+        (0..n)
+            .map(|i| amp * (2.0 * PI * freq * (i + phase_offset) as f32 / fs).sin())
+            .collect()
+    }
+
+    #[test]
+    fn stem_separation_unity_is_transparent() {
+        let fs = 48_000.0;
+        let mut sep = stem_sep::StemSeparator::new(fs);
+        let orig_l = sine_block(440.0, 0.4, fs, 256, 0);
+        let orig_r = sine_block(880.0, 0.3, fs, 256, 0);
+        let mut l = orig_l.clone();
+        let mut r = orig_r.clone();
+        let gains = StemGains {
+            vocals: 1.0,
+            drums: 1.0,
+            bass: 1.0,
+            other: 1.0,
+        };
+        let _ = sep.process(&mut l, &mut r, &gains);
+        for i in 0..256 {
+            assert!((l[i] - orig_l[i]).abs() < 1e-5, "unity mismatch at {}", i);
+            assert!((r[i] - orig_r[i]).abs() < 1e-5, "unity mismatch at {}", i);
+        }
+    }
+
+    #[test]
+    fn loudness_normalizer_measures_and_gates_silence() {
+        let fs = 48_000.0;
+        let mut norm = loudness::LoudnessNormalizer::new(fs);
+        norm.set_target(-14.0);
+        let silence = vec![0.0_f32; 256];
+        let mut g = 1.0;
+        for _ in 0..100 {
+            let (mom, _, gain) = norm.process_block(&silence, &silence);
+            assert!(mom <= -69.0);
+            g = gain;
+        }
+        // Silence must NOT explode to +12 dB (4.0x)
+        assert!((g - 1.0).abs() < 0.05, "silence gain drifted to {}", g);
+
+        // Now feed a -20 dBFS 1 kHz sine and confirm LUFS is sensible (~ -17..-22 LUFS)
+        let mut mom = -70.0;
+        for b in 0..100 {
+            let s = sine_block(1000.0, 0.1, fs, 256, b * 256);
+            let (m, _, gain) = norm.process_block(&s, &s);
+            mom = m;
+            assert!(gain.is_finite() && gain > 0.05 && gain <= 4.0);
+        }
+        assert!(mom > -26.0 && mom < -10.0, "unexpected LUFS: {}", mom);
+    }
+
+    #[test]
+    fn auto_mix_does_not_run_away_on_constant_signal() {
+        let fs = 48_000.0;
+        let mut am = auto_mix::AutoMixer::new(fs);
+        let mut g = 1.0;
+        for _ in 0..500 {
+            g = am.ride_strip(0, -18.0, -18.0);
+        }
+        // Matching target should converge near 1.0, never pin to 0.1 or 4.0
+        assert!((g - 1.0).abs() < 0.15, "automix drifted to {}", g);
+    }
+
+    #[test]
+    fn aec_stays_finite_on_loud_signals() {
+        let fs = 48_000.0;
+        let mut aec = aec::AecProcessor::new(fs);
+        aec.set_enabled(true);
+        aec.set_depth(-24.0);
+        for b in 0..50 {
+            let ref_sig = sine_block(600.0, 0.8, fs, 256, b * 256);
+            let mut mic_l: Vec<f32> = ref_sig.iter().map(|x| x * 0.3).collect();
+            let mut mic_r = mic_l.clone();
+            let rep = aec.process_block(&mut mic_l, &mut mic_r, &ref_sig, &ref_sig);
+            assert!(rep.erl_db.is_finite() && rep.res_db.is_finite());
+            assert!(mic_l.iter().all(|v| v.is_finite() && v.abs() < 5.0));
+        }
+    }
+
+    #[test]
+    fn all_ai_modules_process_cleanly() {
+        let fs = 48_000.0;
+        let mut chain = AiChain::new(fs);
+        chain.auto_eq.set_strength(0.6);
+        chain.noise_sup.set_strength(0.6);
+        chain.mastering.set_preset(MasteringPreset::Streaming);
+        chain.mastering.set_strength(0.5);
+
+        for b in 0..60 {
+            let mut l = sine_block(1000.0, 0.25, fs, 256, b * 256);
+            let mut r = l.clone();
+            let cls = chain.speech_music.classify(&l, &r);
+            assert!(cls.speech_confidence.is_finite());
+            chain.noise_sup.set_vad(cls.speech_confidence);
+            chain.noise_sup.process_block(&mut l, &mut r, 0.6);
+            let curve = chain.auto_eq.analyze(&l, &r);
+            chain.auto_eq.apply(&mut l, &mut r, &curve);
+            let (mom, int_l, g_db) = chain.mastering.process_block(&mut l, &mut r);
+            assert!(mom.is_finite() && int_l.is_finite() && g_db.is_finite());
+            assert!(l.iter().all(|v| v.is_finite() && v.abs() <= 1.05));
+        }
     }
 }

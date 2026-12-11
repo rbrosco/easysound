@@ -1,6 +1,6 @@
 # Maintainer: Rogger Brosco <roggerbrosco@live.com>
 pkgname=easysound-pro
-pkgver=1.0.3
+pkgver=1.2.0
 pkgrel=1
 options=(!debug)
 pkgdesc="Console de Áudio Digital & Mixer Virtual (Tauri v2 + Rust DSP + RNNoise AI + PipeWire)"

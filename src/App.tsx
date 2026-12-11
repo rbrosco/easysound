@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import {
   AppWindow,
   AudioLines,
+  BrainCircuit,
   CheckCircle2,
   Network,
   Radio,
@@ -14,6 +15,7 @@ import {
   Zap,
 } from "lucide-react";
 import { api } from "./api/tauri";
+import { AiStudioView } from "./components/AiStudioView";
 import { AppRouterView } from "./components/AppRouterView";
 import { ChannelStrip } from "./components/ChannelStrip";
 import { EqFxRackView } from "./components/EqFxRackView";
@@ -29,7 +31,6 @@ import {
   BUS_LABELS,
   EMPTY_TELEMETRY,
   THEME_PRESETS,
-  type AppConfig,
   type AppStreamInfo,
   type AudioDevicesSnapshot,
   type AudioTelemetry,
@@ -48,6 +49,7 @@ type TabId =
   | "console"
   | "router"
   | "eqfx"
+  | "ai"
   | "macros"
   | "patchbay"
   | "settings";
@@ -59,8 +61,6 @@ export const App: React.FC = () => {
   const [streams, setStreams] = useState<AppStreamInfo[]>([]);
   const [presets, setPresets] = useState<string[]>([]);
   const [telemetry, setTelemetry] = useState<AudioTelemetry>(EMPTY_TELEMETRY);
-  const [appConfig, setAppConfig] = useState<AppConfig | null>(null);
-  const [isAppConfigLoading, setIsAppConfigLoading] = useState(true);
 
   /* Aplica as cores do tema nas variáveis CSS do :root (sobrepõe console.css sem redesenhar o visual). */
   const applyTheme = useCallback(
@@ -130,9 +130,10 @@ export const App: React.FC = () => {
         setDevices(devs);
         setStreams(appList);
         setPresets(presetList);
-        setAppConfig(cfg);
-        setIsAppConfigLoading(false);
-        const colors = cfg.custom_theme ?? themeColorsFor(cfg.theme);
+        const colors =
+          cfg.theme === "custom" && cfg.custom_theme
+            ? cfg.custom_theme
+            : themeColorsFor(cfg.theme);
         applyTheme(colors, cfg.theme);
       } catch (e) {
         console.error("Initialization error:", e);
@@ -219,6 +220,26 @@ export const App: React.FC = () => {
     setState((prev) => (prev ? { ...prev, deck } : prev));
     api.updateDeckConfig(deck).catch((e) => console.error(e));
   }, []);
+
+  const handleStripToggleAi = useCallback(
+    (stripId: number, fnIdx: number, enabled: boolean) => {
+      api
+        .aiSetStripEnabled(stripId, fnIdx, enabled)
+        .then((next) => setState(next))
+        .catch((e) => notify(`Erro IA: ${String(e)}`));
+    },
+    [notify]
+  );
+
+  const handleMasterToggleAi = useCallback(
+    (fnIdx: number, enabled: boolean) => {
+      api
+        .aiSetMasterEnabled(fnIdx, enabled)
+        .then((next) => setState(next))
+        .catch((e) => notify(`Erro IA Master: ${String(e)}`));
+    },
+    [notify]
+  );
 
   const handleDeckOpenFile = useCallback(async () => {
     try {
@@ -328,6 +349,7 @@ export const App: React.FC = () => {
     { id: "console", label: "Mixer", icon: <SlidersVertical size={14} /> },
     { id: "router", label: `Apps (${streams.length})`, icon: <AppWindow size={14} /> },
     { id: "eqfx", label: "EQ & Efeitos", icon: <Sliders size={14} /> },
+    { id: "ai", label: "IA Studio", icon: <BrainCircuit size={14} /> },
     { id: "macros", label: "Macros & Pads", icon: <Zap size={14} /> },
     { id: "patchbay", label: "Conexões", icon: <Network size={14} /> },
     { id: "settings", label: "Configurações", icon: <Settings size={14} /> },
@@ -338,7 +360,7 @@ export const App: React.FC = () => {
       {/* Flagship Top Navigation Bar */}
       <header className="h-14 shrink-0 bg-[#0d121d]/90 backdrop-blur-xl border-b border-slate-800/90 px-4 flex items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-violet-500/25 via-indigo-500/15 to-electric-blue/20 border border-violet-500/45 flex items-center justify-center text-violet-300 shadow-[0_0_20px_rgba(124,58,237,0.18)]">
+          <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-violet-500/25 via-indigo-500/15 to-cyan-500/20 border border-violet-500/45 flex items-center justify-center text-violet-300 shadow-[0_0_20px_rgba(124,58,237,0.18)]">
             <AudioLines size={19} />
           </div>
           <div>
@@ -346,7 +368,7 @@ export const App: React.FC = () => {
               EasySound <span className="text-violet-400">Pro</span>
             </div>
             <div className="text-[10.5px] font-medium text-slate-400">
-              Console de Áudio PipeWire
+              Console de Áudio v1.2.0
             </div>
           </div>
         </div>
@@ -681,6 +703,7 @@ export const App: React.FC = () => {
                   peakR={telemetry.master_peak_r}
                   clipped={telemetry.master_clip}
                   onChange={handleMasterChange}
+                  onOpenAiStudio={() => setActiveTab("ai")}
                 />
               </div>
             </section>
@@ -798,21 +821,68 @@ export const App: React.FC = () => {
           />
         )}
 
+        {activeTab === "ai" && (
+          <AiStudioView
+            state={state}
+            telemetry={telemetry}
+            onStripToggleAi={handleStripToggleAi}
+            onMasterToggleAi={handleMasterToggleAi}
+            onStemGainsChange={(stripId, v, d, b, o) =>
+              api
+                .aiSetStemGains(stripId, v, d, b, o)
+                .then((next) => setState(next))
+                .catch((e) => console.error(e))
+            }
+            onAutoMixTargetChange={(stripId, targetDb) =>
+              api
+                .aiSetAutoMixTarget(stripId, targetDb)
+                .then((next) => setState(next))
+                .catch((e) => console.error(e))
+            }
+            onLoudnessTargetChange={(stripId, lufs) =>
+              api
+                .aiSetLoudnessTarget(stripId, lufs)
+                .then((next) => setState(next))
+                .catch((e) => console.error(e))
+            }
+            onAutoEqStrengthChange={(stripId, strength) =>
+              api
+                .aiSetAutoEqStrength(stripId, strength)
+                .then((next) => setState(next))
+                .catch((e) => console.error(e))
+            }
+            onAdvNoiseStrengthChange={(stripId, strength) =>
+              api
+                .aiSetAdvNoiseStrength(stripId, strength)
+                .then((next) => setState(next))
+                .catch((e) => console.error(e))
+            }
+            onAecDepthChange={(stripId, depthDb) =>
+              api
+                .aiSetAecDepth(stripId, depthDb)
+                .then((next) => setState(next))
+                .catch((e) => console.error(e))
+            }
+            onMasteringChange={(presetIdx, strength) =>
+              api
+                .aiSetMastering(presetIdx, strength)
+                .then((next) => setState(next))
+                .catch((e) => console.error(e))
+            }
+            onMasterLoudnessChange={(lufs) =>
+              api
+                .aiSetMasterLoudnessTarget(lufs)
+                .then((next) => setState(next))
+                .catch((e) => console.error(e))
+            }
+            onStripRnnoiseToggle={(s) =>
+              handleStripChange({ ...s, rnnoise_enabled: !s.rnnoise_enabled })
+            }
+          />
+        )}
+
         {activeTab === "settings" && (
-          <div className="flex-1 min-h-0 overflow-y-auto p-6">
-            {isAppConfigLoading ? (
-              <div className="flex-1 flex flex-col items-center justify-center">
-                <div className="w-8 h-8 rounded-full bg-violet-500/20 flex items-center justify-center text-violet-400 mb-3">
-                  <Settings size={20} />
-                </div>
-                <div className="text-xs text-slate-400">
-                  Carregando configurações…
-                </div>
-              </div>
-            ) : (
-              <SettingsView onNotify={notify} applyTheme={applyTheme} />
-            )}
-          </div>
+          <SettingsView onNotify={notify} applyTheme={applyTheme} />
         )}
       </main>
 
@@ -820,6 +890,8 @@ export const App: React.FC = () => {
         <StripInspectorModal
           strip={inspectedStrip}
           onChange={handleStripChange}
+          onToggleAi={handleStripToggleAi}
+          onOpenAiStudio={() => setActiveTab("ai")}
           onClose={() => setInspectStripId(null)}
         />
       )}

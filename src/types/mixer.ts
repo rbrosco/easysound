@@ -43,6 +43,94 @@ export const EQ_PRESETS: Record<string, number[]> = {
   "Voz Limpa": [-2, -1, 0, 0, -1, -3, -3.5, -1.5, 0, 1, 2, 2.5, 2, 1.5, 1],
 };
 
+export const AI_FUNCTION = {
+  STEM_SEPARATION: 0,
+  AUTO_MIX: 1,
+  SPEECH_MUSIC: 2,
+  LOUDNESS: 3,
+  AUTO_EQ: 4,
+  ADV_NOISE: 5,
+  AEC: 6,
+  MASTERING: 7,
+} as const;
+
+export type MasteringPreset = "Streaming" | "Broadcast" | "Cd" | "Loud";
+
+export const MASTERING_PRESETS: {
+  id: MasteringPreset;
+  idx: number;
+  label: string;
+  targetLufs: string;
+  desc: string;
+}[] = [
+  { id: "Streaming", idx: 0, label: "Streaming", targetLufs: "-14 LUFS", desc: "YouTube, Twitch & Spotify" },
+  { id: "Broadcast", idx: 1, label: "Broadcast", targetLufs: "-23 LUFS", desc: "Podcast, Voz & Rádio" },
+  { id: "Cd", idx: 2, label: "CD / Música", targetLufs: "-16 LUFS", desc: "Dinâmica musical equilibrada" },
+  { id: "Loud", idx: 3, label: "Loud / Punch", targetLufs: "-8 LUFS", desc: "Máximo impacto e volume" },
+];
+
+export interface StripAiState {
+  enabled: boolean[];
+  stem_vocal_gain: number;
+  stem_drums_gain: number;
+  stem_bass_gain: number;
+  stem_other_gain: number;
+  auto_mix_target_db: number;
+  speech_confidence: number;
+  music_confidence: number;
+  noise_confidence: number;
+  loudness_target_lufs: number;
+  loudness_current_lufs: number;
+  loudness_gain_db: number;
+  auto_eq_enabled: boolean;
+  auto_eq_strength: number;
+  adv_noise_strength: number;
+  aec_enabled: boolean;
+  aec_depth_db: number;
+  mastering_preset: MasteringPreset;
+  mastering_strength: number;
+}
+
+export const DEFAULT_STRIP_AI: StripAiState = {
+  enabled: [false, false, false, false, false, false, false, false],
+  stem_vocal_gain: 1.0,
+  stem_drums_gain: 1.0,
+  stem_bass_gain: 1.0,
+  stem_other_gain: 1.0,
+  auto_mix_target_db: -16.0,
+  speech_confidence: 0,
+  music_confidence: 0,
+  noise_confidence: 0,
+  loudness_target_lufs: -14.0,
+  loudness_current_lufs: -40.0,
+  loudness_gain_db: 0,
+  auto_eq_enabled: false,
+  auto_eq_strength: 0.5,
+  adv_noise_strength: 0.5,
+  aec_enabled: false,
+  aec_depth_db: -24.0,
+  mastering_preset: "Broadcast",
+  mastering_strength: 0.5,
+};
+
+export interface MasterAiState {
+  enabled: boolean[];
+  loudness_target_lufs: number;
+  loudness_current_lufs: number;
+  loudness_gain_db: number;
+  mastering_preset: MasteringPreset;
+  mastering_strength: number;
+}
+
+export const DEFAULT_MASTER_AI: MasterAiState = {
+  enabled: [false, false, false, false, false, false, false, false],
+  loudness_target_lufs: -14.0,
+  loudness_current_lufs: -40.0,
+  loudness_gain_db: 0,
+  mastering_preset: "Broadcast",
+  mastering_strength: 0.5,
+};
+
 export interface StripState {
   id: number;
   name: string;
@@ -74,6 +162,7 @@ export interface StripState {
   phase_invert: boolean;
   stereo_width: number;
   duck_enable: boolean;
+  ai?: StripAiState;
 }
 
 export interface BusState {
@@ -103,6 +192,7 @@ export interface MasterState {
   balance: number;
   include_mic_in_master: boolean;
   send_master_to_obs: boolean;
+  ai?: MasterAiState;
 }
 
 export interface ReverbState {
@@ -248,6 +338,10 @@ export interface AudioTelemetry {
   sample_rate: number;
   block_size: number;
   engine_running: boolean;
+  strip_ai_class?: number[];
+  strip_ai_lufs?: number[];
+  master_ai_lufs?: number;
+  master_ai_gain_db?: number;
 }
 
 export const EMPTY_TELEMETRY: AudioTelemetry = {
@@ -275,6 +369,10 @@ export const EMPTY_TELEMETRY: AudioTelemetry = {
   sample_rate: 48000,
   block_size: 256,
   engine_running: false,
+  strip_ai_class: [0, 0, 0, 0, 0, 0, 0, 0],
+  strip_ai_lufs: [-70, -70, -70, -70, -70, -70, -70, -70],
+  master_ai_lufs: -70,
+  master_ai_gain_db: 0,
 };
 
 /* ========================================================================
