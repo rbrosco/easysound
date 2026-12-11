@@ -12,8 +12,9 @@ use crate::audio::deck::{
     decode_audio_file, synthesize_builtin_sfx, AudioClip, SharedDeck, SharedRecorder,
     TapeDeckPlayer, WavRecorder, ENGINE_SAMPLE_RATE,
 };
+use crate::audio::ai::{AiChain, AiFunction, StemGains};
 use crate::audio::dsp::{
-    apply_bus_mode, db_to_lin, AutoDuckerDsp, BusEq15, FreeverbDsp, SpectrumAnalyzer,
+    apply_bus_mode, db_to_lin, lin_to_db, AutoDuckerDsp, BusEq15, FreeverbDsp, SpectrumAnalyzer,
     StereoDelayDsp, StripDsp,
 };
 use crate::audio::io_backend::{capture_worker, pipe_playback_worker, playback_worker};
@@ -380,6 +381,8 @@ fn run_dsp_loop(
     let mut delay = StereoDelayDsp::new(fs);
     let mut ducker = AutoDuckerDsp::new(fs);
     let mut analyzer = SpectrumAnalyzer::new(fs);
+    let mut strip_ai: Vec<AiChain> = (0..NUM_STRIPS).map(|_| AiChain::new(fs)).collect();
+    let mut master_ai = AiChain::new(fs);
 
     // Pre-allocated working buffers (zero heap allocation inside real-time loop!)
     let mut strip_raw_l = vec![vec![0.0_f32; BLOCK_SIZE]; NUM_STRIPS];
@@ -485,7 +488,7 @@ fn run_dsp_loop(
             let effective_mute = s.mute || (any_solo && !s.solo);
             let strip_duck = if s.duck_enable { duck_lin } else { 1.0 };
 
-            let (pk_l, pk_r) = strip_dsps[i].process_block(
+            let mut (pk_l, pk_r) = strip_dsps[i].process_block(
                 &mut strip_proc_l[i],
                 &mut strip_proc_r[i],
                 s.hpf_hz,
@@ -510,6 +513,103 @@ fn run_dsp_loop(
                 s.stereo_width,
                 effective_mute,
             );
+
+            // =========================================================================
+            // AI per-strip chain (runs after the classic DSP strip, before telemetry)
+            // =========================================================================
+            {
+                let s_ai = &st.strips[i].ai;
+                let chain = &mut strip_ai[i];
+
+                // Classification: speech / music / noise (informs auto-mix target + noise_sup VAD)
+                let class = chain
+                    .speech_music
+                    .classify(&strip_proc_l[i], &strip_proc_r[i]);
+
+                // 1. Stem separation: remix vocals/drums/bass/other with user gains
+                if s_ai.enabled[AiFunction::StemSeparation as usize] {
+                    let gains = StemGains {
+                        vocals: s_ai.stem_vocal_gain,
+                        drums: s_ai.stem_drums_gain,
+                        bass: s_ai.stem_bass_gain,
+                        other: s_ai.stem_other_gain,
+                    };
+                    chain
+                        .stem
+                        .process(&mut strip_proc_l[i], &mut strip_proc_r[i], &gains);
+                }
+
+                // 2. Advanced noise suppression (beyond RNNoise)
+                if s_ai.enabled[AiFunction::AdvancedNoiseSuppression as usize] {
+                    chain.noise_sup.set_vad(class.speech_confidence);
+                    chain.noise_sup.set_strength(s_ai.adv_noise_strength);
+                    chain.noise_sup.process_block(
+                        &mut strip_proc_l[i],
+                        &mut strip_proc_r[i],
+                        s_ai.adv_noise_strength,
+                    );
+                }
+
+                // 3. Acoustic Echo Cancellation (reference = current master/monitor output)
+                if s_ai.enabled[AiFunction::AcousticEchoCancellation as usize] {
+                    chain.aec.set_enabled(true);
+                    chain.aec.set_depth(s_ai.aec_depth_db);
+                    let _ = chain.aec.process_block(
+                        &mut strip_proc_l[i],
+                        &mut strip_proc_r[i],
+                        &master_l,
+                        &master_r,
+                    );
+                }
+
+                // 5. Automatic EQ: analyze spectral tilt + apply corrective curve
+                if s_ai.enabled[AiFunction::AutoEq as usize] {
+                    chain.auto_eq.set_strength(s_ai.auto_eq_strength);
+                    let curve = chain
+                        .auto_eq
+                        .analyze(&strip_proc_l[i], &strip_proc_r[i]);
+                    chain
+                        .auto_eq
+                        .apply(&mut strip_proc_l[i], &mut strip_proc_r[i], &curve);
+                }
+
+                // 4. Loudness normalization: measure LUFS + ride gain to target
+                if s_ai.enabled[AiFunction::LoudnessNormalization as usize] {
+                    chain
+                        .loudness
+                        .set_target(s_ai.loudness_target_lufs);
+                    let (_, _, gain) = chain
+                        .loudness
+                        .process_block(&strip_proc_l[i], &strip_proc_r[i]);
+                    for k in 0..strip_proc_l[i].len() {
+                        strip_proc_l[i][k] *= gain;
+                        strip_proc_r[i][k] *= gain;
+                    }
+                }
+
+                // 3. Intelligent auto-mix: ride strip gain toward class target
+                if s_ai.enabled[AiFunction::AutoMix as usize] {
+                    let target_db = if s_ai.auto_mix_target_db.abs() > 0.5 {
+                        s_ai.auto_mix_target_db
+                    } else {
+                        class.suggested_target_db()
+                    };
+                    let cur_db = lin_to_db(pk_l.max(pk_r).max(1e-9));
+                    let mix_gain = chain.auto_mix.ride_strip(i, cur_db, target_db);
+                    for k in 0..strip_proc_l[i].len() {
+                        strip_proc_l[i][k] *= mix_gain;
+                        strip_proc_r[i][k] *= mix_gain;
+                    }
+                }
+            }
+
+            // Re-peak after AI gain staging for accurate telemetry
+            pk_l = 0.0;
+            pk_r = 0.0;
+            for k in 0..BLOCK_SIZE {
+                pk_l = pk_l.max(strip_proc_l[i][k].abs());
+                pk_r = pk_r.max(strip_proc_r[i][k].abs());
+            }
 
             tel_strip_l[i] = tel_strip_l[i].max(pk_l);
             tel_strip_r[i] = tel_strip_r[i].max(pk_r);
@@ -773,6 +873,18 @@ fn run_dsp_loop(
         }
 
         // 8. Feed Monitor Bus (or MASTER when monitor_bus == 8) to Live FFT + LUFS
+        // ---- AI mastering on the master bus ----
+        {
+            let m_ai = &st.master.ai;
+            if m_ai.enabled[AiFunction::AiMastering as usize]
+                || m_ai.enabled[AiFunction::LoudnessNormalization as usize]
+            {
+                master_ai.mastering.set_preset(m_ai.mastering_preset);
+                master_ai.mastering.set_strength(m_ai.mastering_strength);
+                master_ai.mastering.set_ceiling(-1.0);
+                let _ = master_ai.mastering.process_block(&mut master_l, &mut master_r);
+            }
+        }
         if st.monitor_bus >= NUM_BUSES {
             analyzer.push_block(&master_l, &master_r);
         } else {

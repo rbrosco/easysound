@@ -1,6 +1,7 @@
 pub mod deck;
 pub mod dsp;
 pub mod engine;
+pub mod ai;
 
 #[cfg(target_os = "linux")]
 pub mod pulse_ctl;
