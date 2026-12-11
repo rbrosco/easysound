@@ -1,6 +1,6 @@
 [package]
 name = "easysound"
-version = "1.0.0"
+version = "1.0.2"
 description = "EasySound Pro — Digital Audio Console & Virtual Mixer for Linux & Windows"
 authors = ["Rogger Brosco"]
 edition = "2021"

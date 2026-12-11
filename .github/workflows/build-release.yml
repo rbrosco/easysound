@@ -84,13 +84,14 @@ jobs:
           chown -R builder:builder .
           su - builder -c "
             cd '$PWD'
+            PKGVER=\$(grep '^pkgver=' packaging/arch/PKGBUILD | cut -d= -f2)
             npm ci
             npm run build
             (cd src-tauri && cargo build --release)
-            mkdir -p /tmp/archpkg/src/easysound-1.0.0/src-tauri/target/release /tmp/archpkg/src/easysound-1.0.0/packaging/arch /tmp/archpkg/src/easysound-1.0.0/src-tauri/icons
-            cp src-tauri/target/release/easysound /tmp/archpkg/src/easysound-1.0.0/src-tauri/target/release/
-            cp packaging/arch/easysound.desktop /tmp/archpkg/src/easysound-1.0.0/packaging/arch/
-            cp src-tauri/icons/*.png /tmp/archpkg/src/easysound-1.0.0/src-tauri/icons/
+            mkdir -p /tmp/archpkg/src/easysound-\${PKGVER}/src-tauri/target/release /tmp/archpkg/src/easysound-\${PKGVER}/packaging/arch /tmp/archpkg/src/easysound-\${PKGVER}/src-tauri/icons
+            cp src-tauri/target/release/easysound /tmp/archpkg/src/easysound-\${PKGVER}/src-tauri/target/release/
+            cp packaging/arch/easysound.desktop /tmp/archpkg/src/easysound-\${PKGVER}/packaging/arch/
+            cp src-tauri/icons/*.png /tmp/archpkg/src/easysound-\${PKGVER}/src-tauri/icons/
             sed '/^build()/,/^}/d' packaging/arch/PKGBUILD > /tmp/archpkg/PKGBUILD
             cd /tmp/archpkg
             makepkg -e --noconfirm --nodeps
