@@ -488,7 +488,7 @@ fn run_dsp_loop(
             let effective_mute = s.mute || (any_solo && !s.solo);
             let strip_duck = if s.duck_enable { duck_lin } else { 1.0 };
 
-            let mut (pk_l, pk_r) = strip_dsps[i].process_block(
+            let (mut pk_l, mut pk_r) = strip_dsps[i].process_block(
                 &mut strip_proc_l[i],
                 &mut strip_proc_r[i],
                 s.hpf_hz,

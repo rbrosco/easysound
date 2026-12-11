@@ -98,6 +98,7 @@ pub struct StripState {
     pub phase_invert: bool,
     pub stereo_width: f32,
     pub duck_enable: bool,
+    #[serde(default)]
     pub ai: crate::audio::ai::StripAiState,
 }
 
@@ -501,6 +502,7 @@ pub struct MasterState {
     pub include_mic_in_master: bool,
     #[serde(default)]
     pub send_master_to_obs: bool,
+    #[serde(default)]
     pub ai: crate::audio::ai::MasterAiState,
 }
 
