@@ -1,7 +1,7 @@
 {
   "name": "easysound",
   "private": true,
-  "version": "1.0.3",
+  "version": "1.0.4",
   "description": "EasySound Pro — Cross-Platform Digital Audio Console & Virtual Mixer built with Tauri v2, Rust DSP & TypeScript",
   "type": "module",
   "scripts": {
