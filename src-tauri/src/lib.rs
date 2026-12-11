@@ -432,8 +432,9 @@ pub fn run() {
             // Minimize-to-tray: ao clicar em "X" da janela principal, esconde a
             // janela e mantém o app rodando na bandeja do sistema. O encerramento
             // completo só acontece pelo item "Sair" do menu da bandeja.
-            if let tauri::WindowEvent::CloseRequested { .. } = event {
+            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
                 if window.label() == "main" {
+                    api.prevent_close();
                     let _ = window.hide();
                 }
             }

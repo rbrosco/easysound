@@ -1,12 +1,12 @@
 {
   "name": "easysound",
   "private": true,
-  "version": "1.0.2",
+  "version": "1.0.3",
   "description": "EasySound Pro — Cross-Platform Digital Audio Console & Virtual Mixer built with Tauri v2, Rust DSP & TypeScript",
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc && vite build && sed -i 's/ crossorigin//g' dist/index.html",
+    "build": "tsc && vite build",
     "preview": "vite preview",
     "tauri": "tauri",
     "tauri:dev": "tauri dev",
@@ -14,7 +14,8 @@
     "tauri:build:linux": "NO_STRIP=true tauri build --bundles appimage,deb,rpm",
     "tauri:build:deb": "tauri build --bundles deb",
     "tauri:build:rpm": "tauri build --bundles rpm",
-    "tauri:build:win": "tauri build --bundles nsis,msi"
+    "tauri:build:win": "tauri build --bundles nsis,msi",
+    "tauri:build:mac": "tauri build --bundles dmg --target universal-apple-darwin"
   },
   "dependencies": {
     "@tauri-apps/api": "^2.2.0",

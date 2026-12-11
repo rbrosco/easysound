@@ -1,6 +1,6 @@
 pkgbase = easysound-pro
 	pkgdesc = Console de Áudio Digital & Mixer Virtual (Tauri v2 + Rust DSP + RNNoise AI + PipeWire)
-	pkgver = 1.0.0
+	pkgver = 1.0.3
 	pkgrel = 1
 	url = https://github.com/rbrosco/easysound
 	arch = x86_64
@@ -15,7 +15,8 @@ pkgbase = easysound-pro
 	depends = libpulse
 	depends = pipewire-pulse
 	depends = libayatana-appindicator
-	source = easysound-1.0.0.tar.gz::https://github.com/rbrosco/easysound/archive/refs/tags/v1.0.0.tar.gz
+	options = !debug
+	source = easysound-1.0.3.tar.gz::https://github.com/rbrosco/easysound/archive/refs/tags/v1.0.3.tar.gz
 	sha256sums = SKIP
 
 pkgname = easysound-pro

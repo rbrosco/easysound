@@ -2,7 +2,7 @@
 
 Console de mixagem e controle avançado de áudio em tempo real inspirado no **Voicemeeter Potato**, construído com **Tauri v2**, **Rust DSP (48 kHz)**, **RNNoise AI** e **React + TypeScript + Tailwind CSS v4**.
 
-Compatível com **Linux (AppImage, `.deb`, `.rpm` e Arch/Manjaro `PKGBUILD`)** e **Windows (`.exe` NSIS / `.msi` via WASAPI)**, pronto para uso profissional com **OBS Studio**, Discord, podcasts e produção de áudio.
+Compatível com **Linux (AppImage, `.deb`, `.rpm` e Arch/Manjaro `PKGBUILD`)**, **Windows (`.exe` NSIS / `.msi` via WASAPI)** e **macOS (`.dmg` Universal via CoreAudio)**, pronto para uso profissional com **OBS Studio**, Discord, podcasts e produção de áudio.
 
 ---
 
@@ -30,8 +30,9 @@ Compatível com **Linux (AppImage, `.deb`, `.rpm` e Arch/Manjaro `PKGBUILD`)** e
 | **Linux Todos de uma vez** | `.AppImage` + `.deb` + `.rpm` | `npm run tauri:build:linux` |
 | **Arch Linux / Manjaro / EndeavourOS** | `.pkg.tar.zst` | `packaging/arch/PKGBUILD` (`makepkg -si`) |
 | **Windows 10 / 11 (x64)** | `.exe` (NSIS) + `.msi` | `npm run tauri:build:win` |
+| **macOS (Apple Silicon + Intel)** | `.dmg` (Universal) | `npm run tauri:build:mac` |
 
-> O workflow automatizado em [`.github/workflows/build-release.yml`](.github/workflows/build-release.yml) compila automaticamente **AppImage, `.deb`, `.rpm`, Arch `.pkg.tar.zst` e instaladores Windows `.exe`/`.msi`** a cada push ou tag `v*`.
+> O workflow automatizado em [`.github/workflows/build-release.yml`](.github/workflows/build-release.yml) compila automaticamente **AppImage, `.deb`, `.rpm`, Arch `.pkg.tar.zst`, Windows `.exe`/`.msi` e macOS `.dmg` Universal** a cada push ou tag `v*`.
 
 ### Nota para Windows
 No Windows, o EasySound Pro usa áudio nativo **WASAPI (`cpal`)** para todas as entradas/saídas físicas. Para roteamento virtual entre aplicativos (VAIO / OBS Mic virtual) no Windows, basta instalar o driver gratuito **VB-Cable** — o EasySound Pro detecta automaticamente os cabos virtuais instalados.
