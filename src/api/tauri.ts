@@ -2,6 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { open } from "@tauri-apps/plugin-dialog";
 import type {
+  AppConfig,
   AppStreamInfo,
   AudioDevicesSnapshot,
   AudioTelemetry,
@@ -49,6 +50,10 @@ export const api = {
   savePreset: (name: string) => invoke<string[]>("save_preset", { name }),
   exportStateJson: () => invoke<string>("export_state_json"),
   importStateJson: (json: string) => invoke<MixerState>("import_state_json", { json }),
+
+  /* Preferências de aplicação (bandeja e tema) */
+  getAppConfig: () => invoke<AppConfig>("get_app_config"),
+  saveAppConfig: (cfg: AppConfig) => invoke<void>("save_app_config", { cfg }),
 
   pickAudioFile: async (): Promise<string | null> => {
     const selected = await open({

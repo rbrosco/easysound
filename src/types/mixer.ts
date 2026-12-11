@@ -276,3 +276,112 @@ export const EMPTY_TELEMETRY: AudioTelemetry = {
   block_size: 256,
   engine_running: false,
 };
+
+/* ========================================================================
+   Preferências de aplicação (bandeja, tema) — espelho do AppConfig Rust
+   ======================================================================== */
+
+export interface ThemeColors {
+  accent: string;
+  accent_hover: string;
+  bg_surface: string;
+  bg_panel: string;
+  bg_panel_strong: string;
+  text: string;
+  text_dim: string;
+  border: string;
+}
+
+export interface AppConfig {
+  start_in_tray: boolean;
+  minimize_to_tray: boolean;
+  theme: string;
+  custom_theme: ThemeColors | null;
+}
+
+export const DEFAULT_APP_CONFIG: AppConfig = {
+  start_in_tray: false,
+  minimize_to_tray: true,
+  theme: "easysound-dark",
+  custom_theme: null,
+};
+
+/* Temas pré-definidos (paleta roxo/azul EasySound Pro) */
+export interface ThemePreset {
+  id: string;
+  label: string;
+  colors: ThemeColors;
+}
+
+export const THEME_PRESETS: ThemePreset[] = [
+  {
+    id: "easysound-dark",
+    label: "EasySound Dark (Padrão)",
+    colors: {
+      accent: "#7C3AED",
+      accent_hover: "#8B5CF6",
+      bg_surface: "#080b10",
+      bg_panel: "#0e131f",
+      bg_panel_strong: "#111724",
+      text: "#f1f5f9",
+      text_dim: "#94a3b8",
+      border: "rgba(148, 163, 184, 0.16)",
+    },
+  },
+  {
+    id: "royal-purple",
+    label: "Royal Purple",
+    colors: {
+      accent: "#6D28D9",
+      accent_hover: "#7C3AED",
+      bg_surface: "#070410",
+      bg_panel: "#0d0a17",
+      bg_panel_strong: "#0f0c1c",
+      text: "#faf5ff",
+      text_dim: "#a78bfa",
+      border: "rgba(109, 40, 217, 0.30)",
+    },
+  },
+  {
+    id: "deep-blue-night",
+    label: "Deep Blue Night",
+    colors: {
+      accent: "#4F46E5",
+      accent_hover: "#6366F1",
+      bg_surface: "#05070f",
+      bg_panel: "#0a0c16",
+      bg_panel_strong: "#0c0e1a",
+      text: "#eef2ff",
+      text_dim: "#93a3c8",
+      border: "rgba(79, 70, 229, 0.30)",
+    },
+  },
+  {
+    id: "electric-violet",
+    label: "Electric Violet",
+    colors: {
+      accent: "#22D3EE",
+      accent_hover: "#4ade80",
+      bg_surface: "#03050a",
+      bg_panel: "#070a12",
+      bg_panel_strong: "#090d16",
+      text: "#ccfbfc",
+      text_dim: "#5eead4",
+      border: "rgba(34, 211, 238, 0.35)",
+    },
+  },
+  {
+    id: "custom",
+    label: "Personalizado",
+    colors: {
+      accent: "#7C3AED",
+      accent_hover: "#8B5CF6",
+      bg_surface: "#080b10",
+      bg_panel: "#0e131f",
+      bg_panel_strong: "#111724",
+      text: "#f1f5f9",
+      text_dim: "#94a3b8",
+      border: "rgba(148, 163, 184, 0.16)",
+    },
+  },
+];
