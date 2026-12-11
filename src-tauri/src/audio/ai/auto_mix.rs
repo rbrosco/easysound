@@ -6,33 +6,34 @@
 //! Runs per block, allocation-free.
 
 use crate::audio::dsp::{db_to_lin, lin_to_db};
+use crate::state::NUM_STRIPS;
 
 pub struct AutoMixer {
     fs: f32,
     /// Per-strip smoothed linear gain
-    gain_env: [f32; 8],
+    gain_env: [f32; NUM_STRIPS],
     /// Per-strip short-term RMS power envelope
-    power_env: [f32; 8],
+    power_env: [f32; NUM_STRIPS],
 }
 
 impl AutoMixer {
     pub fn new(fs: f32) -> Self {
         Self {
             fs,
-            gain_env: [1.0; 8],
-            power_env: [1e-9; 8],
+            gain_env: [1.0; NUM_STRIPS],
+            power_env: [1e-9; NUM_STRIPS],
         }
     }
 
     pub fn reset(&mut self) {
-        self.gain_env = [1.0; 8];
-        self.power_env = [1e-9; 8];
+        self.gain_env = [1.0; NUM_STRIPS];
+        self.power_env = [1e-9; NUM_STRIPS];
     }
 
     /// Ride a single strip's gain toward `target_db` based on its current
     /// pre-automix level `level_db` (dBFS). Returns a stable smoothed linear gain.
     pub fn ride_strip(&mut self, strip: usize, level_db: f32, target_db: f32) -> f32 {
-        let idx = strip.min(7);
+        let idx = strip.min(NUM_STRIPS - 1);
         let block_sec = 256.0 / self.fs.max(8000.0);
         let attack_coeff = 1.0 - (-block_sec / 0.080).exp(); // 80 ms gain reduction
         let release_coeff = 1.0 - (-block_sec / 0.350).exp(); // 350 ms gain recovery
@@ -61,15 +62,15 @@ impl AutoMixer {
         self.gain_env[idx].clamp(0.125, 4.0)
     }
 
-    /// Compute gain multipliers for all 8 strips at once.
+    /// Compute gain multipliers for all strips at once.
     pub fn process(
         &mut self,
         peaks: &[(f32, f32)],
-        targets_db: &[f32; 8],
-        active: &[bool; 8],
-    ) -> [f32; 8] {
-        let mut out = [1.0; 8];
-        for i in 0..8.min(peaks.len()) {
+        targets_db: &[f32; NUM_STRIPS],
+        active: &[bool; NUM_STRIPS],
+    ) -> [f32; NUM_STRIPS] {
+        let mut out = [1.0; NUM_STRIPS];
+        for i in 0..NUM_STRIPS.min(peaks.len()) {
             if !active[i] {
                 self.gain_env[i] += (1.0 - self.gain_env[i]) * 0.05;
                 out[i] = self.gain_env[i];

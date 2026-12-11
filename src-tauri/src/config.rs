@@ -33,6 +33,24 @@ pub struct AppConfig {
     /// Cores customizadas quando theme == "custom".
     #[serde(default)]
     pub custom_theme: Option<ThemeColors>,
+    /// Ativa atalhos globais do sistema (funcionam mesmo dentro de jogos/apps).
+    #[serde(default = "default_global_hotkeys_enabled")]
+    pub global_hotkeys_enabled: bool,
+    /// Atalho global Push-to-Mute (Botão Tosse) — muta enquanto segurar.
+    #[serde(default = "default_cough_shortcut")]
+    pub cough_shortcut: String,
+    /// Atalho global para alternar Mute do Microfone (IN 1).
+    #[serde(default = "default_mic_mute_shortcut")]
+    pub mic_mute_shortcut: String,
+    /// Atalho global para alternar Mute do MASTER.
+    #[serde(default = "default_master_mute_shortcut")]
+    pub master_mute_shortcut: String,
+    /// Canais de entrada (IN 1..5, VAIO, AUX, VAIO3, GAME) visíveis no Mixer (Modo Studio).
+    #[serde(default = "default_enabled_strips")]
+    pub enabled_strips: Vec<bool>,
+    /// Barramentos de saída (A1..A5, B1..B3) visíveis no Mixer (Modo Studio).
+    #[serde(default = "default_enabled_buses")]
+    pub enabled_buses: Vec<bool>,
 }
 
 fn default_minimize_to_tray() -> bool {
@@ -43,6 +61,32 @@ fn default_theme_name() -> String {
     "easysound-dark".to_string()
 }
 
+fn default_global_hotkeys_enabled() -> bool {
+    true
+}
+
+fn default_cough_shortcut() -> String {
+    "Ctrl+Shift+M".to_string()
+}
+
+fn default_mic_mute_shortcut() -> String {
+    "Ctrl+Shift+F1".to_string()
+}
+
+fn default_master_mute_shortcut() -> String {
+    "Ctrl+Shift+F2".to_string()
+}
+
+fn default_enabled_strips() -> Vec<bool> {
+    // IN 1 (Mic), IN 2, VAIO (PC), AUX (Discord), VAIO3 (Web/Música), GAME (Jogos)
+    vec![true, true, false, false, false, true, true, true, true]
+}
+
+fn default_enabled_buses() -> Vec<bool> {
+    // A1 (Principal), A2 (Fones), B1 (Mic Virtual), B2 (OBS Mix)
+    vec![true, true, false, false, false, true, true, false]
+}
+
 impl Default for AppConfig {
     fn default() -> Self {
         Self {
@@ -50,6 +94,12 @@ impl Default for AppConfig {
             minimize_to_tray: true,
             theme: default_theme_name(),
             custom_theme: None,
+            global_hotkeys_enabled: default_global_hotkeys_enabled(),
+            cough_shortcut: default_cough_shortcut(),
+            mic_mute_shortcut: default_mic_mute_shortcut(),
+            master_mute_shortcut: default_master_mute_shortcut(),
+            enabled_strips: default_enabled_strips(),
+            enabled_buses: default_enabled_buses(),
         }
     }
 }
@@ -73,12 +123,7 @@ pub fn load_app_config() -> AppConfig {
             return cfg;
         }
     }
-    AppConfig {
-        start_in_tray: false,
-        minimize_to_tray: true,
-        theme: "easysound-dark".to_string(),
-        custom_theme: None,
-    }
+    AppConfig::default()
 }
 
 pub fn save_app_config(cfg: &AppConfig) -> Result<(), String> {

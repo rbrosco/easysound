@@ -17,11 +17,12 @@ use crate::audio::ai::{
     AiFunction, StemGains,
 };
 use crate::audio::dsp::{
-    apply_bus_mode, db_to_lin, lin_to_db, AutoDuckerDsp, BusEq15, FreeverbDsp, SpectrumAnalyzer,
-    StereoDelayDsp, StripDsp,
+    apply_bus_mode, db_to_lin, lin_to_db, AutoDuckerDsp, BusEq15, FreeverbDsp, LookaheadLimiter,
+    MicCalibrator, SpatialEnhancerDsp, SpectrumAnalyzer, StereoDelayDsp, StripDsp, SyncDelayDsp,
 };
 use crate::audio::io_backend::{capture_worker, pipe_playback_worker, playback_worker};
 use crate::audio::pulse_ctl::{list_audio_devices, VirtualDeviceManager};
+use crate::presets;
 use crate::state::{AudioTelemetry, MixerState, NUM_BUSES, NUM_STRIPS};
 
 pub const BLOCK_SIZE: usize = 256; // 5.33 ms @ 48 kHz
@@ -47,6 +48,8 @@ pub struct AudioEngine {
     pub deck: SharedDeck,
     pub recorder: SharedRecorder,
     pub sfx_cache: Arc<Mutex<HashMap<String, Arc<AudioClip>>>>,
+    pub cough_mute: Arc<AtomicBool>,
+    pub calibrator: Arc<Mutex<MicCalibrator>>,
     virtual_mgr: Arc<Mutex<VirtualDeviceManager>>,
     inputs: Arc<Mutex<Vec<InputSlot>>>,
     outputs: Arc<Mutex<Vec<OutputSlot>>>,
@@ -72,6 +75,8 @@ impl AudioEngine {
             deck: Arc::new(Mutex::new(TapeDeckPlayer::default())),
             recorder: Arc::new(Mutex::new(WavRecorder::default())),
             sfx_cache: Arc::new(Mutex::new(sfx_map)),
+            cough_mute: Arc::new(AtomicBool::new(false)),
+            calibrator: Arc::new(Mutex::new(MicCalibrator::new(ENGINE_SAMPLE_RATE as f32))),
             virtual_mgr: Arc::new(Mutex::new(VirtualDeviceManager::default())),
             inputs: Arc::new(Mutex::new(inputs)),
             outputs: Arc::new(Mutex::new(outputs)),
@@ -125,6 +130,7 @@ impl AudioEngine {
                 st.strips[5].device_name = Some("easysound_vaio.monitor".into());
                 st.strips[6].device_name = Some("easysound_aux.monitor".into());
                 st.strips[7].device_name = Some("easysound_vaio3.monitor".into());
+                st.strips[8].device_name = Some("easysound_game.monitor".into());
                 st.buses[5].device_name = Some("pipe:b1".into());
                 st.buses[6].device_name = Some("pipe:b2".into());
                 st.buses[7].device_name = Some("pipe:b3".into());
@@ -145,6 +151,7 @@ impl AudioEngine {
                 st.strips[5].device_name = cables_in.first().cloned();
                 st.strips[6].device_name = cables_in.get(1).cloned();
                 st.strips[7].device_name = cables_in.get(2).cloned();
+                st.strips[8].device_name = cables_in.get(3).cloned();
                 st.buses[5].device_name = Some("pipe:b1".into());
                 st.buses[6].device_name = Some("pipe:b2".into());
                 st.buses[7].device_name = Some("pipe:b3".into());
@@ -161,11 +168,23 @@ impl AudioEngine {
         let inputs = Arc::clone(&self.inputs);
         let outputs = Arc::clone(&self.outputs);
         let running = Arc::clone(&self.running);
+        let cough_mute = Arc::clone(&self.cough_mute);
+        let calibrator = Arc::clone(&self.calibrator);
 
         thread::Builder::new()
             .name("easysound-dsp".into())
             .spawn(move || {
-                run_dsp_loop(state, deck, recorder, inputs, outputs, running, app_handle);
+                run_dsp_loop(
+                    state,
+                    deck,
+                    recorder,
+                    inputs,
+                    outputs,
+                    running,
+                    cough_mute,
+                    calibrator,
+                    app_handle,
+                );
             })
             .expect("Failed to spawn EasySound DSP thread");
     }
@@ -369,6 +388,8 @@ fn run_dsp_loop(
     inputs: Arc<Mutex<Vec<InputSlot>>>,
     outputs: Arc<Mutex<Vec<OutputSlot>>>,
     running: Arc<AtomicBool>,
+    cough_mute: Arc<AtomicBool>,
+    calibrator: Arc<Mutex<MicCalibrator>>,
     app_handle: AppHandle,
 ) {
     let fs = ENGINE_SAMPLE_RATE as f32;
@@ -377,7 +398,15 @@ fn run_dsp_loop(
     let mut strip_dsps: Vec<StripDsp> = (0..NUM_STRIPS)
         .map(|_i| StripDsp::new(fs, true))
         .collect();
+    let mut strip_sync_delays: Vec<SyncDelayDsp> =
+        (0..NUM_STRIPS).map(|_| SyncDelayDsp::new(fs)).collect();
     let mut bus_eqs: Vec<BusEq15> = (0..NUM_BUSES).map(|_| BusEq15::new(fs)).collect();
+    let mut bus_sync_delays: Vec<SyncDelayDsp> =
+        (0..NUM_BUSES).map(|_| SyncDelayDsp::new(fs)).collect();
+    let mut bus_limiters: Vec<LookaheadLimiter> =
+        (0..NUM_BUSES).map(|_| LookaheadLimiter::new(fs)).collect();
+    let mut bus_spatial: Vec<SpatialEnhancerDsp> =
+        (0..NUM_BUSES).map(|_| SpatialEnhancerDsp::new(fs)).collect();
     let mut bus_smooth_gain = [1.0_f32; NUM_BUSES];
     let mut master_smooth_gain = 1.0_f32;
     let mut reverb = FreeverbDsp::new(fs);
@@ -431,6 +460,7 @@ fn run_dsp_loop(
     let mut tel_strip_ai_lufs = [-70.0_f32; NUM_STRIPS];
     let mut tel_master_ai_lufs = -70.0_f32;
     let mut tel_master_ai_gain_db = 0.0_f32;
+    let mut tel_master_limiter_gr = 0.0_f32;
     let mut block_counter: u32 = 0;
     let mut cpu_ema = 0.0_f32;
 
@@ -471,6 +501,38 @@ fn run_dsp_loop(
             }
         }
 
+        // 1b. Run 5-second Automatic Microphone Calibration if active
+        let (cal_strip_id, cal_progress, cal_finished) = {
+            let mut cal = calibrator.lock();
+            if let Some(sid) = cal.active_strip {
+                let sid_clamped = sid.min(NUM_STRIPS - 1);
+                let finished = cal.push_block(&strip_raw_l[sid_clamped], &strip_raw_r[sid_clamped]);
+                (sid_clamped as i8, cal.progress(), finished)
+            } else {
+                (-1_i8, 0.0_f32, None)
+            }
+        };
+        if let Some(res) = cal_finished {
+            let snapshot = {
+                let mut st_w = state.write();
+                if let Some(s) = st_w.strips.get_mut(res.strip_id) {
+                    s.gain_db = res.gain_db;
+                    s.hpf_hz = res.hpf_hz;
+                    s.gate = res.gate;
+                    s.compressor = res.compressor;
+                    s.deesser = res.deesser;
+                    s.warmth = res.warmth;
+                    s.rnnoise_enabled = res.rnnoise_enabled;
+                    s.rnnoise_mix = res.rnnoise_mix;
+                    s.bypass_fx = false;
+                }
+                st_w.clone()
+            };
+            let _ = presets::save_persisted_state(&snapshot);
+            let _ = app_handle.emit("state-synced", &snapshot);
+            let _ = app_handle.emit("mic-calibration-done", &res);
+        }
+
         // 2. Sidechain Auto-Ducker detection from trigger strip
         let trig = st.fx.ducker.trigger_strip.min(NUM_STRIPS - 1);
         let (duck_lin, duck_gr_db) = ducker.update_block(
@@ -490,12 +552,14 @@ fn run_dsp_loop(
         del_in_l.fill(0.0);
         del_in_r.fill(0.0);
 
+        let cough_active = cough_mute.load(Ordering::Relaxed);
+
         for i in 0..NUM_STRIPS {
             let s = &st.strips[i];
             strip_proc_l[i].copy_from_slice(&strip_raw_l[i]);
             strip_proc_r[i].copy_from_slice(&strip_raw_r[i]);
 
-            let effective_mute = s.mute || (any_solo && !s.solo);
+            let effective_mute = s.mute || (any_solo && !s.solo) || (i == 0 && cough_active);
             let strip_duck = if s.duck_enable { duck_lin } else { 1.0 };
 
             let (mut pk_l, mut pk_r) = strip_dsps[i].process_block(
@@ -514,6 +578,9 @@ fn run_dsp_loop(
                 s.denoiser,
                 s.rnnoise_enabled,
                 s.rnnoise_mix,
+                s.deesser,
+                s.warmth,
+                s.bypass_fx,
                 s.gain_db,
                 strip_duck,
                 s.limiter_db,
@@ -525,10 +592,10 @@ fn run_dsp_loop(
             );
 
             // =========================================================================
-            // AI per-strip chain (runs after the classic DSP strip, before telemetry)
+            // AI per-strip chain (runs after classic DSP; bypassed during A/B comparison)
             // =========================================================================
             let mut ai_modified = false;
-            {
+            if !s.bypass_fx {
                 let s_ai = &st.strips[i].ai;
                 let chain = &mut strip_ai[i];
 
@@ -649,6 +716,9 @@ fn run_dsp_loop(
                 }
             }
 
+            // Per-strip Audio Sync Delay (0..300 ms lip-sync alignment)
+            strip_sync_delays[i].process_block(&mut strip_proc_l[i], &mut strip_proc_r[i], s.sync_delay_ms);
+
             tel_strip_l[i] = tel_strip_l[i].max(pk_l);
             tel_strip_r[i] = tel_strip_r[i].max(pk_r);
             tel_strip_gr[i] = tel_strip_gr[i].max(strip_dsps[i].last_gr_db);
@@ -714,9 +784,13 @@ fn run_dsp_loop(
             bus_r[b].fill(0.0);
         }
 
+        let primary_hw_bus = (0..5)
+            .find(|&b| st.buses[b].device_name.is_some() && !st.buses[b].mute)
+            .unwrap_or(0);
+
         for i in 0..NUM_STRIPS {
             let s = &st.strips[i];
-            let effective_mute = s.mute || (any_solo && !s.solo);
+            let effective_mute = s.mute || (any_solo && !s.solo) || (i == 0 && cough_active);
             if effective_mute && !s.pre_fader {
                 continue;
             }
@@ -724,8 +798,12 @@ fn run_dsp_loop(
             let src_r = if s.pre_fader { &strip_raw_r[i] } else { &strip_proc_r[i] };
 
             for b in 0..NUM_BUSES {
-                // Include Hardware Mic (strip 0) in Hardware Outputs A1..A5 when Master "+ MIC NA SAÍDA" is ON
-                let force_mic_hw = i == 0 && b < 5 && st.master.include_mic_in_master && st.buses[b].device_name.is_some();
+                // Include Hardware Mic (strip 0) in Hardware Outputs A1..A5 when Master "+ MIC NA SAÍDA"
+                // or 1-click "Ouvir Minha Voz (Teste)" is ON
+                let force_mic_hw = i == 0
+                    && b < 5
+                    && ((st.master.include_mic_in_master && st.buses[b].device_name.is_some())
+                        || (st.master.mic_monitor_test && b == primary_hw_bus));
                 if s.routes[b] || force_mic_hw {
                     let send_trim = db_to_lin(s.bus_sends_db[b]);
                     if send_trim > 0.0001 {
@@ -824,9 +902,13 @@ fn run_dsp_loop(
                 bus_r[b][k] = r;
             }
 
-            // Master AI Stage (Loudness Normalization & AI Mastering) — applied directly to
-            // hardware / Master-linked buses so listeners, OBS Mix (B2), FFT and Recorder all hear it!
-            if apply_master && !bus.mute && !st.master.mute && (bus.device_name.is_some() || b == 0) {
+            // Master AI Stage (Loudness Normalization & AI Mastering) — skipped when Master A/B bypass is ON
+            if apply_master
+                && !st.master.bypass_fx
+                && !bus.mute
+                && !st.master.mute
+                && (bus.device_name.is_some() || b == 0)
+            {
                 let m_ai = &st.master.ai;
                 let master_loud_on = m_ai.enabled[AiFunction::LoudnessNormalization as usize];
                 let master_ai_on = m_ai.enabled[AiFunction::AiMastering as usize];
@@ -839,7 +921,7 @@ fn run_dsp_loop(
                         bus_l[b][k] *= gain;
                         bus_r[b][k] *= gain;
                     }
-                    if b == 0 || bus.device_name.is_some() {
+                    if b == primary_hw_bus || b == 0 {
                         tel_master_ai_lufs = mom_lufs;
                         tel_master_ai_gain_db = lin_to_db(gain);
                     }
@@ -848,7 +930,7 @@ fn run_dsp_loop(
                     bus_master_ai[b].set_strength(m_ai.mastering_strength);
                     let (mom_lufs, _, out_gain_db) =
                         bus_master_ai[b].process_block(&mut bus_l[b], &mut bus_r[b]);
-                    if b == 0 || bus.device_name.is_some() {
+                    if b == primary_hw_bus || b == 0 {
                         tel_master_ai_lufs = mom_lufs;
                         tel_master_ai_gain_db = out_gain_db;
                     }
@@ -858,26 +940,53 @@ fn run_dsp_loop(
                 }
             }
 
-            // Protective Bus/Master Limiter & Peak Metering
-            for k in 0..BLOCK_SIZE {
-                let mut l = bus_l[b][k];
-                let mut r = bus_r[b][k];
+            // Master Spatial & Psychoacoustic Stage (Bass Enhancer + SRS WOW HD + Atmos 3D Virtualizer)
+            if apply_master
+                && !st.master.bypass_fx
+                && !bus.mute
+                && !st.master.mute
+                && (bus.device_name.is_some() || b == 0)
+            {
+                bus_spatial[b].process_block(
+                    &mut bus_l[b],
+                    &mut bus_r[b],
+                    st.master.bass_enhancer,
+                    st.master.srs_wow,
+                    st.master.atmos_mode,
+                    st.master.atmos_depth,
+                    st.master.surround_71_enabled,
+                    st.master.surround_71_room,
+                );
+            }
 
-                if l.abs() > 0.99 || r.abs() > 0.99 {
-                    clipped = true;
+            // Per-Bus Audio Sync Delay (0..300 ms lip-sync alignment)
+            bus_sync_delays[b].process_block(&mut bus_l[b], &mut bus_r[b], bus.sync_delay_ms);
+
+            // True-Peak Lookahead Brickwall Limiter (1.33 ms) & Peak Metering
+            if bus.limiter_enabled || (apply_master && st.master.limiter_enabled) {
+                let ceil = if apply_master {
+                    st.master.limiter_ceiling_db
+                } else {
+                    -0.5
+                };
+                let (lp, rp, lim_hit) =
+                    bus_limiters[b].process_block(&mut bus_l[b], &mut bus_r[b], ceil);
+                pk_l = lp;
+                pk_r = rp;
+                clipped = lim_hit;
+                if apply_master && (b == primary_hw_bus || b == 0) {
+                    tel_master_limiter_gr = tel_master_limiter_gr.max(bus_limiters[b].last_gr_db);
                 }
-                if bus.limiter_enabled || (apply_master && st.master.limiter_enabled) {
-                    if l.abs() > 0.96 {
-                        l = 0.96 * (l / 0.96).tanh();
+            } else {
+                for k in 0..BLOCK_SIZE {
+                    let l = bus_l[b][k];
+                    let r = bus_r[b][k];
+                    if l.abs() > 0.99 || r.abs() > 0.99 {
+                        clipped = true;
                     }
-                    if r.abs() > 0.96 {
-                        r = 0.96 * (r / 0.96).tanh();
-                    }
+                    pk_l = pk_l.max(l.abs());
+                    pk_r = pk_r.max(r.abs());
                 }
-                bus_l[b][k] = l;
-                bus_r[b][k] = r;
-                pk_l = pk_l.max(l.abs());
-                pk_r = pk_r.max(r.abs());
             }
 
             tel_bus_l[b] = tel_bus_l[b].max(pk_l);
@@ -1031,6 +1140,10 @@ fn run_dsp_loop(
                 strip_ai_lufs: tel_strip_ai_lufs,
                 master_ai_lufs: tel_master_ai_lufs,
                 master_ai_gain_db: tel_master_ai_gain_db,
+                master_limiter_gr_db: tel_master_limiter_gr,
+                cough_mute_active: cough_active,
+                calibrating_strip: cal_strip_id,
+                calibration_progress: cal_progress,
             };
             let _ = app_handle.emit("audio-telemetry", &telemetry);
 
@@ -1044,6 +1157,7 @@ fn run_dsp_loop(
             tel_master_l = 0.0;
             tel_master_r = 0.0;
             tel_master_clip = false;
+            tel_master_limiter_gr = 0.0;
             tel_deck_peak = 0.0;
         }
 

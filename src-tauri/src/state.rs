@@ -1,8 +1,8 @@
 use serde::{Deserialize, Serialize};
 
 pub const NUM_HW_STRIPS: usize = 5;
-pub const NUM_VIRT_STRIPS: usize = 3;
-pub const NUM_STRIPS: usize = NUM_HW_STRIPS + NUM_VIRT_STRIPS; // 8
+pub const NUM_VIRT_STRIPS: usize = 4;
+pub const NUM_STRIPS: usize = NUM_HW_STRIPS + NUM_VIRT_STRIPS; // 9 (5 HW + VAIO, AUX, VAIO3, GAME)
 
 pub const NUM_HW_BUSES: usize = 5; // A1..A5
 pub const NUM_VIRT_BUSES: usize = 3; // B1..B3
@@ -99,6 +99,14 @@ pub struct StripState {
     pub stereo_width: f32,
     pub duck_enable: bool,
     #[serde(default)]
+    pub deesser: f32,
+    #[serde(default)]
+    pub warmth: f32,
+    #[serde(default)]
+    pub bypass_fx: bool,
+    #[serde(default)]
+    pub sync_delay_ms: f32,
+    #[serde(default)]
     pub ai: crate::audio::ai::StripAiState,
 }
 
@@ -144,6 +152,10 @@ impl StripState {
             phase_invert: false,
             stereo_width: 1.0,
             duck_enable: false,
+            deesser: 0.0,
+            warmth: 0.0,
+            bypass_fx: false,
+            sync_delay_ms: 0.0,
             ai: crate::audio::ai::StripAiState::default(),
         }
     }
@@ -152,7 +164,8 @@ impl StripState {
         let (name, device_name, duck) = match id {
             5 => ("Som do PC", Some("easysound_vaio.monitor".to_string()), true),
             6 => ("Discord / Chat", Some("easysound_aux.monitor".to_string()), false),
-            _ => ("Música", Some("easysound_vaio3.monitor".to_string()), true),
+            7 => ("Web / Música", Some("easysound_vaio3.monitor".to_string()), true),
+            _ => ("Games", Some("easysound_game.monitor".to_string()), false),
         };
         let mut routes = [false; NUM_BUSES];
         routes[0] = true; // Route to A1 (Main Speakers/Headphones)
@@ -187,6 +200,10 @@ impl StripState {
             phase_invert: false,
             stereo_width: 1.0,
             duck_enable: duck,
+            deesser: 0.0,
+            warmth: 0.0,
+            bypass_fx: false,
+            sync_delay_ms: 0.0,
             ai: crate::audio::ai::StripAiState::default(),
         }
     }
@@ -208,6 +225,8 @@ pub struct BusState {
     pub eq_bands: [f32; 15],
     pub reverb_return: f32,
     pub delay_return: f32,
+    #[serde(default)]
+    pub sync_delay_ms: f32,
 }
 
 impl BusState {
@@ -249,6 +268,7 @@ impl BusState {
             eq_bands: [0.0; 15],
             reverb_return: 1.0,
             delay_return: 1.0,
+            sync_delay_ms: 0.0,
         }
     }
 }
@@ -489,6 +509,33 @@ impl MacroButton {
     }
 }
 
+fn default_master_ceiling_db() -> f32 {
+    -0.5
+}
+
+fn default_atmos_depth() -> f32 {
+    5.0
+}
+
+fn default_surround_71_room() -> f32 {
+    5.5
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+pub enum AtmosMode {
+    Off,
+    Movie,
+    Music,
+    Gaming,
+    Voice,
+}
+
+impl Default for AtmosMode {
+    fn default() -> Self {
+        Self::Off
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct MasterState {
     pub gain_db: f32,
@@ -496,12 +543,30 @@ pub struct MasterState {
     pub dim: bool,
     pub mono: bool,
     pub limiter_enabled: bool,
+    #[serde(default = "default_master_ceiling_db")]
+    pub limiter_ceiling_db: f32,
     pub link_virtual_buses: bool,
     pub balance: f32,
     #[serde(default)]
     pub include_mic_in_master: bool,
     #[serde(default)]
     pub send_master_to_obs: bool,
+    #[serde(default)]
+    pub mic_monitor_test: bool,
+    #[serde(default)]
+    pub bypass_fx: bool,
+    #[serde(default)]
+    pub bass_enhancer: f32,
+    #[serde(default)]
+    pub srs_wow: f32,
+    #[serde(default)]
+    pub atmos_mode: AtmosMode,
+    #[serde(default = "default_atmos_depth")]
+    pub atmos_depth: f32,
+    #[serde(default)]
+    pub surround_71_enabled: bool,
+    #[serde(default = "default_surround_71_room")]
+    pub surround_71_room: f32,
     #[serde(default)]
     pub ai: crate::audio::ai::MasterAiState,
 }
@@ -514,10 +579,19 @@ impl Default for MasterState {
             dim: false,
             mono: false,
             limiter_enabled: true,
+            limiter_ceiling_db: default_master_ceiling_db(),
             link_virtual_buses: false,
             balance: 0.0,
             include_mic_in_master: false,
             send_master_to_obs: true,
+            mic_monitor_test: false,
+            bypass_fx: false,
+            bass_enhancer: 0.0,
+            srs_wow: 0.0,
+            atmos_mode: AtmosMode::Off,
+            atmos_depth: default_atmos_depth(),
+            surround_71_enabled: false,
+            surround_71_room: default_surround_71_room(),
             ai: crate::audio::ai::MasterAiState::default(),
         }
     }
@@ -627,4 +701,16 @@ pub struct AudioTelemetry {
     pub master_ai_lufs: f32,
     #[serde(default)]
     pub master_ai_gain_db: f32,
+    #[serde(default)]
+    pub master_limiter_gr_db: f32,
+    #[serde(default)]
+    pub cough_mute_active: bool,
+    #[serde(default = "default_calibrating_strip")]
+    pub calibrating_strip: i8,
+    #[serde(default)]
+    pub calibration_progress: f32,
+}
+
+fn default_calibrating_strip() -> i8 {
+    -1
 }

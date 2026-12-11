@@ -3,10 +3,12 @@ mod config;
 mod presets;
 mod state;
 
+use std::sync::atomic::Ordering;
 use std::sync::Arc;
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{Emitter, Manager, State};
+use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
 
 use crate::audio::engine::AudioEngine;
 use crate::audio::pulse_ctl;
@@ -14,7 +16,7 @@ use crate::audio::ai::{AiFunction, MasteringPreset};
 use crate::config::{load_app_config, AppConfig};
 use crate::state::{
     AppStreamInfo, AudioDevicesSnapshot, BusState, DeckConfig, FxState, MacroAction, MacroButton,
-    MasterState, MixerState, SoundpadSlot, StripState,
+    MasterState, MixerState, SoundpadSlot, StripState, NUM_STRIPS,
 };
 
 struct AppRuntime {
@@ -346,27 +348,117 @@ fn export_state_json(rt: State<'_, AppRuntime>) -> Result<String, String> {
 
 #[tauri::command]
 fn import_state_json(rt: State<'_, AppRuntime>, json: String) -> Result<MixerState, String> {
-    let imported: MixerState = serde_json::from_str(&json).map_err(|e| format!("Invalid preset JSON: {}", e))?;
-    if imported.strips.len() != 8 || imported.buses.len() != 8 {
-        return Err("Preset must contain 8 strips and 8 buses".into());
-    }
+    let parsed: MixerState = serde_json::from_str(&json).map_err(|e| format!("Invalid preset JSON: {}", e))?;
+    let imported = presets::normalize_mixer_state(parsed)
+        .ok_or_else(|| "Preset must contain 8 or 9 strips and 8 buses".to_string())?;
     *rt.engine.state.write() = imported.clone();
     rt.engine.sync_device_streams();
     let _ = presets::save_persisted_state(&imported);
     Ok(imported)
 }
 
-/// Retorna as preferências de aplicação (bandeja, tema, etc.).
+/// Aplica os atalhos globais configurados (falha silenciosa em Wayland sem suporte a grab).
+fn apply_global_hotkeys(
+    app: &tauri::AppHandle,
+    engine: Arc<AudioEngine>,
+    cfg: &AppConfig,
+) -> Vec<String> {
+    let mut warnings = Vec::new();
+    let gs = app.global_shortcut();
+    let _ = gs.unregister_all();
+
+    if !cfg.global_hotkeys_enabled {
+        return warnings;
+    }
+
+    // 1. Push-to-Mute / Botão Tosse (muta Microfone IN 1 enquanto segurar a tecla)
+    let cough = cfg.cough_shortcut.trim().to_string();
+    if !cough.is_empty() {
+        let eng = Arc::clone(&engine);
+        if let Err(e) = gs.on_shortcut(cough.as_str(), move |_app_h, _sc, event| {
+            match event.state {
+                ShortcutState::Pressed => eng.cough_mute.store(true, Ordering::Relaxed),
+                ShortcutState::Released => eng.cough_mute.store(false, Ordering::Relaxed),
+            }
+        }) {
+            log::warn!("Global hotkey '{}' unavailable: {}", cough, e);
+            warnings.push(format!("Tosse ({}): {}", cough, e));
+        }
+    }
+
+    // 2. Toggle Mute Microfone (IN 1)
+    let mic_sc = cfg.mic_mute_shortcut.trim().to_string();
+    if !mic_sc.is_empty() && mic_sc != cough {
+        let eng = Arc::clone(&engine);
+        if let Err(e) = gs.on_shortcut(mic_sc.as_str(), move |app_h, _sc, event| {
+            if event.state == ShortcutState::Pressed {
+                let st = {
+                    let mut s = eng.state.write();
+                    s.strips[0].mute = !s.strips[0].mute;
+                    s.clone()
+                };
+                let _ = app_h.emit("state-synced", &st);
+            }
+        }) {
+            log::warn!("Global hotkey '{}' unavailable: {}", mic_sc, e);
+            warnings.push(format!("Mute Mic ({}): {}", mic_sc, e));
+        }
+    }
+
+    // 3. Toggle Mute MASTER
+    let master_sc = cfg.master_mute_shortcut.trim().to_string();
+    if !master_sc.is_empty() && master_sc != cough && master_sc != mic_sc {
+        let eng = Arc::clone(&engine);
+        if let Err(e) = gs.on_shortcut(master_sc.as_str(), move |app_h, _sc, event| {
+            if event.state == ShortcutState::Pressed {
+                let st = {
+                    let mut s = eng.state.write();
+                    s.master.mute = !s.master.mute;
+                    s.clone()
+                };
+                let _ = app_h.emit("state-synced", &st);
+            }
+        }) {
+            log::warn!("Global hotkey '{}' unavailable: {}", master_sc, e);
+            warnings.push(format!("Mute Master ({}): {}", master_sc, e));
+        }
+    }
+
+    warnings
+}
+
+/// Retorna as preferências de aplicação (bandeja, tema, atalhos globais).
 #[tauri::command]
 fn get_app_config() -> AppConfig {
     load_app_config()
 }
 
-/// Persiste as preferências de aplicação (iniciar na bandeja, minimizar para bandeja, tema).
+/// Persiste as preferências de aplicação e reaplica os atalhos globais imediatamente.
 #[tauri::command]
-fn save_app_config(rt: State<'_, AppRuntime>, cfg: AppConfig) -> Result<(), String> {
-    let _ = rt; // mantido para assinatura consistente com outros comandos de estado
+fn save_app_config(
+    app: tauri::AppHandle,
+    rt: State<'_, AppRuntime>,
+    cfg: AppConfig,
+) -> Result<Vec<String>, String> {
     crate::config::save_app_config(&cfg)?;
+    let warnings = apply_global_hotkeys(&app, Arc::clone(&rt.engine), &cfg);
+    Ok(warnings)
+}
+
+/// Liga/desliga o Botão Tosse (Push-to-Mute) em tempo real (sem gravar no disco).
+#[tauri::command]
+fn set_cough_mute(rt: State<'_, AppRuntime>, active: bool) -> bool {
+    rt.engine.cough_mute.store(active, Ordering::Relaxed);
+    active
+}
+
+/// Inicia a calibragem automática de microfone (5 segundos) no canal informado.
+#[tauri::command]
+fn start_mic_calibration(rt: State<'_, AppRuntime>, strip_id: usize) -> Result<(), String> {
+    if strip_id >= NUM_STRIPS {
+        return Err("Invalid strip id".into());
+    }
+    rt.engine.calibrator.lock().start(strip_id);
     Ok(())
 }
 
@@ -381,7 +473,7 @@ fn ai_set_strip_enabled(
     function_idx: usize,
     enabled: bool,
 ) -> Result<MixerState, String> {
-    if strip_id >= 8 || function_idx >= AiFunction::COUNT {
+    if strip_id >= NUM_STRIPS || function_idx >= AiFunction::COUNT {
         return Err("Invalid strip or AI function index".into());
     }
     let snapshot = {
@@ -406,7 +498,7 @@ fn ai_set_stem_gains(
     bass: f32,
     other: f32,
 ) -> Result<MixerState, String> {
-    if strip_id >= 8 {
+    if strip_id >= NUM_STRIPS {
         return Err("Invalid strip id".into());
     }
     let snapshot = {
@@ -431,7 +523,7 @@ fn ai_set_auto_mix_target(
     strip_id: usize,
     target_db: f32,
 ) -> Result<MixerState, String> {
-    if strip_id >= 8 {
+    if strip_id >= NUM_STRIPS {
         return Err("Invalid strip id".into());
     }
     let snapshot = {
@@ -453,7 +545,7 @@ fn ai_set_loudness_target(
     strip_id: usize,
     lufs: f32,
 ) -> Result<MixerState, String> {
-    if strip_id >= 8 {
+    if strip_id >= NUM_STRIPS {
         return Err("Invalid strip id".into());
     }
     let snapshot = {
@@ -471,7 +563,7 @@ fn ai_set_loudness_target(
 
 #[tauri::command]
 fn ai_set_auto_eq_strength(rt: State<'_, AppRuntime>, strip_id: usize, strength: f32) -> Result<MixerState, String> {
-    if strip_id >= 8 {
+    if strip_id >= NUM_STRIPS {
         return Err("Invalid strip id".into());
     }
     let snapshot = {
@@ -489,7 +581,7 @@ fn ai_set_auto_eq_strength(rt: State<'_, AppRuntime>, strip_id: usize, strength:
 
 #[tauri::command]
 fn ai_set_adv_noise_strength(rt: State<'_, AppRuntime>, strip_id: usize, strength: f32) -> Result<MixerState, String> {
-    if strip_id >= 8 {
+    if strip_id >= NUM_STRIPS {
         return Err("Invalid strip id".into());
     }
     let snapshot = {
@@ -507,7 +599,7 @@ fn ai_set_adv_noise_strength(rt: State<'_, AppRuntime>, strip_id: usize, strengt
 
 #[tauri::command]
 fn ai_set_aec_depth(rt: State<'_, AppRuntime>, strip_id: usize, depth_db: f32) -> Result<MixerState, String> {
-    if strip_id >= 8 {
+    if strip_id >= NUM_STRIPS {
         return Err("Invalid strip id".into());
     }
     let snapshot = {
@@ -592,10 +684,12 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
+        .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .manage(AppRuntime { engine })
         .setup(move |app| {
             let handle = app.handle().clone();
             engine_for_setup.start(handle.clone());
+            let _ = apply_global_hotkeys(&handle, Arc::clone(&engine_for_setup), &app_cfg);
 
             // Quando "Iniciar na bandeja" está ativo, a janela principal começa escondida
             // e só é acessível pelo ícone da bandeja do sistema.
@@ -710,6 +804,8 @@ pub fn run() {
             import_state_json,
             get_app_config,
             save_app_config,
+            set_cough_mute,
+            start_mic_calibration,
             ai_set_strip_enabled,
             ai_set_master_enabled,
             ai_set_stem_gains,

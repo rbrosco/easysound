@@ -1,10 +1,12 @@
 import React from "react";
-import { Activity, AudioWaveform, Sliders, Sparkles } from "lucide-react";
+import { Activity, AudioWaveform, Disc3, Globe, Sliders, Sparkles, Waves } from "lucide-react";
 import {
+  ATMOS_MODES,
   EQ_FREQUENCIES,
   EQ_PRESETS,
   type BusState,
   type FxState,
+  type MasterState,
   type StripState,
 } from "../types/mixer";
 import { StudioSelect } from "./StudioSelect";
@@ -14,11 +16,13 @@ interface EqFxRackViewProps {
   strips: StripState[];
   selectedBusId: number;
   fx: FxState;
+  master: MasterState;
   duckerGrDb: number;
   onSelectBus: (id: number) => void;
   onBusChange: (bus: BusState) => void;
   onStripChange: (strip: StripState) => void;
   onFxChange: (fx: FxState) => void;
+  onMasterChange: (master: MasterState) => void;
 }
 
 export const EqFxRackView: React.FC<EqFxRackViewProps> = ({
@@ -26,13 +30,23 @@ export const EqFxRackView: React.FC<EqFxRackViewProps> = ({
   strips,
   selectedBusId,
   fx,
+  master,
   duckerGrDb,
   onSelectBus,
   onBusChange,
   onStripChange,
   onFxChange,
+  onMasterChange,
 }) => {
   const bus = buses[selectedBusId] ?? buses[0];
+  const bassVal = master.bass_enhancer ?? 0;
+  const srsVal = master.srs_wow ?? 0;
+  const atmosMode = master.atmos_mode ?? "Off";
+  const atmosDepth = master.atmos_depth ?? 5.0;
+  const v71Enabled = Boolean(master.surround_71_enabled);
+  const v71Room = master.surround_71_room ?? 5.5;
+  const spatialAnyActive =
+    bassVal > 0.1 || srsVal > 0.1 || atmosMode !== "Off" || v71Enabled;
 
   const updateBand = (idx: number, val: number) => {
     const eq_bands = [...bus.eq_bands];
@@ -79,6 +93,21 @@ export const EqFxRackView: React.FC<EqFxRackViewProps> = ({
           </div>
 
           <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 px-2.5 h-8 rounded-lg bg-[#090d16] border border-slate-800">
+              <span className="text-[10.5px] font-semibold text-slate-400">Sync Delay:</span>
+              <input
+                type="range"
+                className="studio-range cyan w-24"
+                min={0}
+                max={300}
+                step={5}
+                value={bus.sync_delay_ms ?? 0}
+                onChange={(e) => onBusChange({ ...bus, sync_delay_ms: Number(e.target.value) })}
+              />
+              <span className="font-mono text-[10.5px] text-cyan-300 w-12 text-right">
+                {Math.round(bus.sync_delay_ms ?? 0)} ms
+              </span>
+            </div>
             <button
               type="button"
               onClick={() => onBusChange({ ...bus, eq_enabled: !bus.eq_enabled })}
@@ -199,6 +228,320 @@ export const EqFxRackView: React.FC<EqFxRackViewProps> = ({
               <span className="font-mono text-[9px] font-bold text-slate-400">{freq}</span>
             </div>
           ))}
+        </div>
+      </div>
+
+      {/* Motor Espacial & Psicoacústico Master: Bass Enhancer + SRS WOW HD + Atmos 3D */}
+      <div className="rounded-2xl bg-gradient-to-br from-[#141a2b] via-[#101624] to-[#0c101b] border border-cyan-500/35 p-4 flex flex-col gap-3.5 shadow-lg ring-1 ring-white/[0.04]">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800/80 pb-3">
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-xl bg-cyan-500/15 border border-cyan-400/40 flex items-center justify-center text-cyan-300">
+              <Globe size={16} />
+            </div>
+            <div>
+              <h2 className="text-sm font-bold text-slate-100 flex items-center gap-2">
+                Motor Espacial &amp; Psicoacústico Master
+                <span className="px-2 py-0.5 rounded-md bg-cyan-500/15 border border-cyan-400/40 font-mono text-[9.5px] font-bold text-cyan-200">
+                  7.1 Virtual • Bass Enhancer • SRS WOW • Atmos 3D
+                </span>
+              </h2>
+              <p className="text-[11px] text-slate-400">
+                Processamento DSP em tempo real nas saídas físicas (A1–A5) — otimizado para fones IEM (KZ EDX Pro) e caixas
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            {spatialAnyActive && (
+              <button
+                type="button"
+                onClick={() => onMasterChange({ ...master, bypass_fx: !master.bypass_fx })}
+                className={`h-7 px-3 rounded-lg text-[11px] font-bold border transition-all ${
+                  master.bypass_fx
+                    ? "bg-amber-500/25 border-amber-400 text-amber-100"
+                    : "bg-slate-900 border-slate-700 text-slate-300 hover:border-cyan-400"
+                }`}
+              >
+                {master.bypass_fx ? "A/B: ORIGINAL" : "A/B: EFEITOS ON"}
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() =>
+                onMasterChange({
+                  ...master,
+                  bass_enhancer: 0,
+                  srs_wow: 0,
+                  atmos_mode: "Off",
+                  atmos_depth: 5.0,
+                  surround_71_enabled: false,
+                  surround_71_room: 5.5,
+                })
+              }
+              className="h-7 px-2.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-[10.5px] font-semibold text-slate-300"
+            >
+              Zerar 7.1/3D/Bass
+            </button>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
+          {/* 1. Bass Enhancer */}
+          <div
+            className={`rounded-xl border p-3.5 flex flex-col gap-2.5 transition-all ${
+              bassVal > 0.1
+                ? "bg-violet-500/10 border-violet-400/55"
+                : "bg-[#090d16]/85 border-slate-800"
+            }`}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Waves size={15} className="text-violet-300 shrink-0" />
+                <div>
+                  <div className="text-xs font-bold text-slate-100">Bass Enhancer</div>
+                  <div className="text-[10px] text-slate-400">
+                    Harmônicos sub-grave TruBass sem embolar voz
+                  </div>
+                </div>
+              </div>
+              <span className="font-mono text-xs font-bold text-violet-300 tabular-nums">
+                {bassVal.toFixed(1)}
+              </span>
+            </div>
+            <input
+              type="range"
+              className="studio-range w-full"
+              min={0}
+              max={10}
+              step={0.2}
+              value={bassVal}
+              onChange={(e) => onMasterChange({ ...master, bass_enhancer: Number(e.target.value) })}
+            />
+            <div className="flex gap-1.5">
+              {[
+                { label: "Off", val: 0 },
+                { label: "Suave (3)", val: 3 },
+                { label: "Forte (6)", val: 6 },
+                { label: "Sub Max (9)", val: 9 },
+              ].map((p) => (
+                <button
+                  key={p.label}
+                  type="button"
+                  onClick={() => onMasterChange({ ...master, bass_enhancer: p.val })}
+                  className="flex-1 h-6 rounded-md bg-slate-900/90 hover:bg-violet-500/20 border border-slate-800 hover:border-violet-400/50 text-[9.5px] font-semibold text-slate-300"
+                >
+                  {p.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* 2. SRS WOW HD */}
+          <div
+            className={`rounded-xl border p-3.5 flex flex-col gap-2.5 transition-all ${
+              srsVal > 0.1
+                ? "bg-cyan-500/10 border-cyan-400/55"
+                : "bg-[#090d16]/85 border-slate-800"
+            }`}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Disc3 size={15} className="text-cyan-300 shrink-0" />
+                <div>
+                  <div className="text-xs font-bold text-slate-100">SRS WOW HD</div>
+                  <div className="text-[10px] text-slate-400">
+                    Expansão 3D de palco + Definição FOCUS
+                  </div>
+                </div>
+              </div>
+              <span className="font-mono text-xs font-bold text-cyan-300 tabular-nums">
+                {srsVal.toFixed(1)}
+              </span>
+            </div>
+            <input
+              type="range"
+              className="studio-range cyan w-full"
+              min={0}
+              max={10}
+              step={0.2}
+              value={srsVal}
+              onChange={(e) => onMasterChange({ ...master, srs_wow: Number(e.target.value) })}
+            />
+            <div className="flex gap-1.5">
+              {[
+                { label: "Off", val: 0 },
+                { label: "Natural (3.5)", val: 3.5 },
+                { label: "WOW (6.5)", val: 6.5 },
+                { label: "Amplo (9)", val: 9 },
+              ].map((p) => (
+                <button
+                  key={p.label}
+                  type="button"
+                  onClick={() => onMasterChange({ ...master, srs_wow: p.val })}
+                  className="flex-1 h-6 rounded-md bg-slate-900/90 hover:bg-cyan-500/20 border border-slate-800 hover:border-cyan-400/50 text-[9.5px] font-semibold text-slate-300"
+                >
+                  {p.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* 3. Atmos 3D Spatial Virtualizer */}
+          <div
+            className={`rounded-xl border p-3.5 flex flex-col gap-2.5 transition-all ${
+              atmosMode !== "Off"
+                ? "bg-indigo-500/15 border-indigo-400/60"
+                : "bg-[#090d16]/85 border-slate-800"
+            }`}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Globe size={15} className="text-indigo-300 shrink-0" />
+                <div>
+                  <div className="text-xs font-bold text-slate-100">Atmos 3D Spatial</div>
+                  <div className="text-[10px] text-slate-400">
+                    Virtualizador Binaural HRTF + Altura 3D
+                  </div>
+                </div>
+              </div>
+              <span className="font-mono text-[10.5px] font-bold text-indigo-300">
+                {atmosMode === "Off" ? "OFF" : `${Math.round(atmosDepth * 10)}%`}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-5 gap-1">
+              {ATMOS_MODES.map((m) => {
+                const active = atmosMode === m.id;
+                return (
+                  <button
+                    key={m.id}
+                    type="button"
+                    title={m.desc}
+                    onClick={() => onMasterChange({ ...master, atmos_mode: m.id })}
+                    className={`h-6 px-1 rounded-md text-[9.5px] font-bold border transition-all ${
+                      active
+                        ? "bg-indigo-500/35 border-indigo-300 text-white"
+                        : "bg-slate-900/90 border-slate-800 text-slate-400 hover:text-slate-200"
+                    }`}
+                  >
+                    {m.id === "Off" ? "Off" : m.label.split(" ")[0]}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="flex items-center gap-2">
+              <span className="text-[10px] text-slate-400 shrink-0">Imersão 3D:</span>
+              <input
+                type="range"
+                className="studio-range cyan w-full"
+                min={1}
+                max={10}
+                step={0.5}
+                value={atmosDepth}
+                onChange={(e) => onMasterChange({ ...master, atmos_depth: Number(e.target.value) })}
+              />
+            </div>
+          </div>
+
+          {/* 4. Virtual 7.1 Surround Binaural Array (Otimizado p/ KZ EDX Pro & Fones) */}
+          <div
+            className={`lg:col-span-3 rounded-xl border p-3.5 flex flex-col gap-3 transition-all ${
+              v71Enabled
+                ? "bg-gradient-to-r from-cyan-500/15 via-violet-500/12 to-indigo-500/15 border-cyan-400/65 shadow-[0_0_24px_rgba(34,211,238,0.12)]"
+                : "bg-[#090d16]/85 border-slate-800"
+            }`}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-lg bg-cyan-500/20 border border-cyan-400/50 flex items-center justify-center font-mono text-xs font-extrabold text-cyan-200 shrink-0">
+                  7.1
+                </div>
+                <div>
+                  <div className="text-xs font-bold text-slate-100 flex items-center gap-2">
+                    Surround 7.1 Virtual Binaural (HRTF) — Otimizado para KZ EDX Pro
+                  </div>
+                  <div className="text-[10.5px] text-slate-400">
+                    Matriz 8 canais virtuais com ITD binaural e sombra de pina traseira — tira o som de &quot;dentro da cabeça&quot; nos fones in-ear
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <div className="hidden sm:flex items-center gap-1">
+                  {["FL", "C", "FR", "SL", "SR", "RL", "RR", "LFE"].map((ch) => (
+                    <span
+                      key={ch}
+                      className={`px-1.5 py-0.5 rounded font-mono text-[9px] font-bold border ${
+                        v71Enabled
+                          ? "bg-cyan-500/20 border-cyan-400/50 text-cyan-100"
+                          : "bg-slate-900 border-slate-800 text-slate-500"
+                      }`}
+                    >
+                      {ch}
+                    </span>
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  onClick={() =>
+                    onMasterChange({ ...master, surround_71_enabled: !v71Enabled })
+                  }
+                  className={`h-8 px-4 rounded-lg text-xs font-extrabold border transition-all ${
+                    v71Enabled
+                      ? "bg-cyan-500/35 border-cyan-300 text-white shadow-[0_0_16px_rgba(34,211,238,0.35)]"
+                      : "bg-slate-900 border-slate-700 text-slate-300 hover:border-cyan-400"
+                  }`}
+                >
+                  {v71Enabled ? "7.1 VIRTUAL: ATIVO" : "ATIVAR 7.1 VIRTUAL"}
+                </button>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="flex items-center gap-2 flex-1 min-w-[220px]">
+                <span className="text-[11px] font-semibold text-slate-300 shrink-0">
+                  Sala / Abertura 7.1:
+                </span>
+                <input
+                  type="range"
+                  className="studio-range cyan w-full"
+                  min={1}
+                  max={10}
+                  step={0.5}
+                  value={v71Room}
+                  onChange={(e) =>
+                    onMasterChange({ ...master, surround_71_room: Number(e.target.value) })
+                  }
+                />
+                <span className="font-mono text-xs font-bold text-cyan-300 w-9 text-right tabular-nums">
+                  {v71Room.toFixed(1)}
+                </span>
+              </div>
+              <div className="flex items-center gap-1.5">
+                {[
+                  { label: "FPS Preciso (3.5)", val: 3.5 },
+                  { label: "Estúdio KZ (5.5)", val: 5.5 },
+                  { label: "Cinema 7.1 (8.0)", val: 8.0 },
+                ].map((p) => (
+                  <button
+                    key={p.label}
+                    type="button"
+                    onClick={() =>
+                      onMasterChange({
+                        ...master,
+                        surround_71_enabled: true,
+                        surround_71_room: p.val,
+                      })
+                    }
+                    className="h-6 px-2.5 rounded-md bg-slate-900/90 hover:bg-cyan-500/20 border border-slate-700/80 hover:border-cyan-400/60 text-[10px] font-semibold text-slate-200"
+                  >
+                    {p.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
         </div>
       </div>
 

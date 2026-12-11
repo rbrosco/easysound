@@ -55,7 +55,15 @@ const CLASS_LABELS: Record<number, { label: string; color: string }> = {
 };
 
 const stripShortTag = (s: StripState) =>
-  s.is_virtual ? (s.id === 5 ? "VAIO" : s.id === 6 ? "AUX" : "VAIO3") : `IN ${s.id + 1}`;
+  s.is_virtual
+    ? s.id === 5
+      ? "VAIO"
+      : s.id === 6
+      ? "AUX"
+      : s.id === 7
+      ? "VAIO3"
+      : "GAME"
+    : `IN ${s.id + 1}`;
 
 export const AiStudioView: React.FC<AiStudioViewProps> = ({
   state,
@@ -140,10 +148,10 @@ export const AiStudioView: React.FC<AiStudioViewProps> = ({
           <div className="flex items-center justify-between text-[10.5px] font-bold uppercase tracking-wider text-slate-400 px-1">
             <span>Selecionar Canal para Configurar IA</span>
             <span className="font-normal normal-case text-slate-500">
-              Todas as 8 entradas suportam RNNoise Neural + 7 processadores de IA
+              Todas as 9 entradas (incluindo GAME) suportam RNNoise Neural + 7 processadores de IA
             </span>
           </div>
-          <div className="grid grid-cols-4 lg:grid-cols-8 gap-2">
+          <div className="grid grid-cols-3 sm:grid-cols-5 lg:grid-cols-9 gap-2">
             {state.strips.map((s) => {
               const active = s.id === selectedStripId;
               const cnt = countStripAi(s);

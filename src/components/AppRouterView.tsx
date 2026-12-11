@@ -16,7 +16,8 @@ interface AppRouterViewProps {
 const VIRTUAL_TARGETS = [
   { sink: "easysound_vaio", label: "VAIO (PC)" },
   { sink: "easysound_aux", label: "AUX (Discord)" },
-  { sink: "easysound_vaio3", label: "VAIO3 (Música)" },
+  { sink: "easysound_vaio3", label: "VAIO3 (Web/Música)" },
+  { sink: "easysound_game", label: "GAME (Jogos)" },
 ] as const;
 
 export const AppRouterView: React.FC<AppRouterViewProps> = ({
@@ -100,7 +101,7 @@ export const AppRouterView: React.FC<AppRouterViewProps> = ({
                 Roteador de Aplicativos ao Vivo ({streams.length})
               </h2>
               <p className="text-[11px] text-slate-400">
-                Direcione cada programa aberto para VAIO, AUX ou VAIO3 em tempo real
+                Direcione cada programa aberto para VAIO (PC), AUX (Discord), VAIO3 (Web/Música) ou GAME (Jogos) em tempo real
               </p>
             </div>
           </div>

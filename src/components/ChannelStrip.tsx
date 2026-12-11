@@ -1,5 +1,6 @@
 import React from "react";
 import {
+  Gamepad2,
   Headphones,
   MessageSquare,
   Mic,
@@ -74,14 +75,19 @@ export const ChannelStrip: React.FC<ChannelStripProps> = ({
     if (strip.id === 5) return <Monitor size={14} />;
     if (strip.id === 6) return <MessageSquare size={14} />;
     if (strip.id === 7) return <Music size={14} />;
+    if (strip.id === 8) return <Gamepad2 size={14} />;
     if (strip.id === 0) return <Mic size={14} />;
     return <Headphones size={14} />;
   };
 
-  const virtualTag = strip.id === 5 ? "VAIO" : strip.id === 6 ? "AUX" : "VAIO3";
+  const virtualTag =
+    strip.id === 5 ? "VAIO" : strip.id === 6 ? "AUX" : strip.id === 7 ? "VAIO3" : "GAME";
   const aiActiveCount = (strip.ai?.enabled ?? []).filter(Boolean).length;
   const hasDspActive =
     aiActiveCount > 0 ||
+    (strip.deesser ?? 0) > 0.1 ||
+    (strip.warmth ?? 0) > 0.1 ||
+    (strip.sync_delay_ms ?? 0) > 0.5 ||
     strip.compressor > 0.1 ||
     strip.gate > 0.1 ||
     strip.reverb_send > 0.1 ||

@@ -1,10 +1,15 @@
 import React from "react";
-import { BrainCircuit, RotateCcw, X } from "lucide-react";
-import { AI_FUNCTION, DEFAULT_STRIP_AI, type StripState } from "../types/mixer";
+import { BrainCircuit, Headphones, RotateCcw, Sparkles, Wand2, X } from "lucide-react";
+import { AI_FUNCTION, DEFAULT_STRIP_AI, VOICE_PRESETS, type StripState } from "../types/mixer";
 import { IntellipanPad } from "./IntellipanPad";
 
 interface StripInspectorModalProps {
   strip: StripState;
+  isCalibrating?: boolean;
+  calibrationProgress?: number;
+  micMonitorTest?: boolean;
+  onToggleMicMonitor?: () => void;
+  onStartCalibration?: (stripId: number) => void;
   onChange: (next: StripState) => void;
   onToggleAi?: (stripId: number, fnIdx: number, enabled: boolean) => void;
   onOpenAiStudio?: () => void;
@@ -23,6 +28,11 @@ const STRIP_AI_ITEMS = [
 
 export const StripInspectorModal: React.FC<StripInspectorModalProps> = ({
   strip,
+  isCalibrating = false,
+  calibrationProgress = 0,
+  micMonitorTest = false,
+  onToggleMicMonitor,
+  onStartCalibration,
   onChange,
   onToggleAi,
   onOpenAiStudio,
@@ -54,19 +64,103 @@ export const StripInspectorModal: React.FC<StripInspectorModalProps> = ({
                   ? "VAIO"
                   : strip.id === 6
                   ? "AUX"
-                  : "VAIO3"
+                  : strip.id === 7
+                  ? "VAIO3"
+                  : "GAME"
                 : `IN ${strip.id + 1}`}
             </span>
             <h2 className="text-sm font-bold text-slate-100">{strip.name} — Ajustes DSP</h2>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="h-7 w-7 rounded-lg bg-slate-800/80 hover:bg-slate-700 border border-slate-700 flex items-center justify-center text-slate-300"
-          >
-            <X size={14} />
-          </button>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => patch({ bypass_fx: !strip.bypass_fx })}
+              title="Comparação A/B: alterna instantaneamente entre som Original (sem efeitos) e Processado"
+              className={`h-7 px-2.5 rounded-lg text-[10.5px] font-bold border transition-all ${
+                strip.bypass_fx
+                  ? "bg-amber-500/25 border-amber-400 text-amber-100"
+                  : "bg-slate-900 border-slate-700 text-slate-300 hover:border-violet-400"
+              }`}
+            >
+              {strip.bypass_fx ? "A/B: ORIGINAL" : "A/B: PROCESSADO"}
+            </button>
+            <button
+              type="button"
+              onClick={onClose}
+              className="h-7 w-7 rounded-lg bg-slate-800/80 hover:bg-slate-700 border border-slate-700 flex items-center justify-center text-slate-300"
+            >
+              <X size={14} />
+            </button>
+          </div>
         </div>
+
+        {/* Ferramentas Pro de Microfone: Calibrar 5s + Ouvir Minha Voz + Presets de Voz */}
+        {!strip.is_virtual && (
+          <div className="rounded-xl bg-gradient-to-r from-violet-500/12 via-indigo-500/10 to-cyan-500/12 border border-violet-500/35 p-3 flex flex-col gap-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                {onStartCalibration && (
+                  <button
+                    type="button"
+                    disabled={isCalibrating}
+                    onClick={() => onStartCalibration(strip.id)}
+                    className={`h-7 px-3 rounded-lg text-[11px] font-bold border flex items-center gap-1.5 transition-all ${
+                      isCalibrating
+                        ? "bg-cyan-500/30 border-cyan-300 text-white animate-pulse"
+                        : "bg-violet-500/25 hover:bg-violet-500/35 border-violet-400 text-violet-100"
+                    }`}
+                  >
+                    <Wand2 size={12} />
+                    {isCalibrating
+                      ? `Calibrando… Fale normalmente (${Math.round(calibrationProgress * 100)}%)`
+                      : "Calibrar Mic Automático (5s)"}
+                  </button>
+                )}
+
+                {strip.id === 0 && onToggleMicMonitor && (
+                  <button
+                    type="button"
+                    onClick={onToggleMicMonitor}
+                    className={`h-7 px-3 rounded-lg text-[11px] font-bold border flex items-center gap-1.5 transition-all ${
+                      micMonitorTest
+                        ? "bg-amber-500/30 border-amber-400 text-amber-100"
+                        : "bg-slate-900 border-slate-700 text-slate-300 hover:border-cyan-400"
+                    }`}
+                  >
+                    <Headphones size={12} />
+                    {micMonitorTest ? "Ouvindo Minha Voz (ON)" : "Ouvir Minha Voz (Teste)"}
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {isCalibrating && (
+              <div className="w-full h-1.5 rounded-full bg-slate-900 overflow-hidden border border-cyan-500/40">
+                <div
+                  className="h-full bg-gradient-to-r from-violet-500 to-cyan-400 transition-all duration-100"
+                  style={{ width: `${Math.round(calibrationProgress * 100)}%` }}
+                />
+              </div>
+            )}
+
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1 mr-1">
+                <Sparkles size={11} className="text-violet-400" /> Presets Voz:
+              </span>
+              {VOICE_PRESETS.map((vp) => (
+                <button
+                  key={vp.id}
+                  type="button"
+                  title={vp.desc}
+                  onClick={() => patch(vp.patch)}
+                  className="h-6 px-2.5 rounded-md text-[10px] font-semibold bg-[#0a0e17] hover:bg-violet-500/20 border border-slate-700/80 hover:border-violet-400/60 text-slate-200 transition-all"
+                >
+                  {vp.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
 
         {/* RNNoise AI agora disponível em todas as 8 entradas (físicas e virtuais) */}
         <div className="rounded-xl bg-indigo-500/10 border border-indigo-500/35 p-3 flex flex-col gap-2">
@@ -296,6 +390,56 @@ export const StripInspectorModal: React.FC<StripInspectorModalProps> = ({
               onChange={(e) => patch({ stereo_width: Number(e.target.value) })}
             />
           </div>
+
+          <div className="flex flex-col gap-1.5">
+            <div className="flex justify-between text-[11px]">
+              <span className="font-semibold text-slate-300">De-Esser (Sibilância)</span>
+              <span className="font-mono text-violet-300">{(strip.deesser ?? 0).toFixed(1)}</span>
+            </div>
+            <input
+              type="range"
+              className="studio-range w-full"
+              min={0}
+              max={10}
+              step={0.1}
+              value={strip.deesser ?? 0}
+              onChange={(e) => patch({ deesser: Number(e.target.value) })}
+            />
+          </div>
+
+          <div className="flex flex-col gap-1.5">
+            <div className="flex justify-between text-[11px]">
+              <span className="font-semibold text-slate-300">Warmth / Calor Rádio</span>
+              <span className="font-mono text-cyan-300">{(strip.warmth ?? 0).toFixed(1)}</span>
+            </div>
+            <input
+              type="range"
+              className="studio-range cyan w-full"
+              min={0}
+              max={10}
+              step={0.1}
+              value={strip.warmth ?? 0}
+              onChange={(e) => patch({ warmth: Number(e.target.value) })}
+            />
+          </div>
+
+          <div className="flex flex-col gap-1.5 col-span-2">
+            <div className="flex justify-between text-[11px]">
+              <span className="font-semibold text-slate-300">Sync Delay / Lip-Sync (Alinhar com Câmera)</span>
+              <span className="font-mono text-cyan-300">
+                {(strip.sync_delay_ms ?? 0) > 0 ? `${Math.round(strip.sync_delay_ms ?? 0)} ms` : "0 ms (Off)"}
+              </span>
+            </div>
+            <input
+              type="range"
+              className="studio-range cyan w-full"
+              min={0}
+              max={300}
+              step={5}
+              value={strip.sync_delay_ms ?? 0}
+              onChange={(e) => patch({ sync_delay_ms: Number(e.target.value) })}
+            />
+          </div>
         </div>
 
         {/* 3-Band EQ */}
@@ -390,6 +534,10 @@ export const StripInspectorModal: React.FC<StripInspectorModalProps> = ({
                 compressor: 0,
                 gate: 0,
                 denoiser: 0,
+                deesser: 0,
+                warmth: 0,
+                bypass_fx: false,
+                sync_delay_ms: 0,
                 reverb_send: 0,
                 delay_send: 0,
                 stereo_width: 1.0,

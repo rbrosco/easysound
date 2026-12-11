@@ -4,6 +4,8 @@ import {
   AudioLines,
   BrainCircuit,
   CheckCircle2,
+  Headphones,
+  MicOff,
   Network,
   Radio,
   Save,
@@ -29,8 +31,14 @@ import { SettingsView } from "./components/SettingsView";
 import { StudioSelect } from "./components/StudioSelect";
 import {
   BUS_LABELS,
+  DEFAULT_APP_CONFIG,
+  DEFAULT_ENABLED_BUSES,
+  DEFAULT_ENABLED_STRIPS,
   EMPTY_TELEMETRY,
+  KZ_EDX_PRO_PROFILES,
+  normalizeAppConfig,
   THEME_PRESETS,
+  type AppConfig,
   type AppStreamInfo,
   type AudioDevicesSnapshot,
   type AudioTelemetry,
@@ -61,6 +69,7 @@ export const App: React.FC = () => {
   const [streams, setStreams] = useState<AppStreamInfo[]>([]);
   const [presets, setPresets] = useState<string[]>([]);
   const [telemetry, setTelemetry] = useState<AudioTelemetry>(EMPTY_TELEMETRY);
+  const [appConfig, setAppConfig] = useState<AppConfig>(DEFAULT_APP_CONFIG);
 
   /* Aplica as cores do tema nas variáveis CSS do :root (sobrepõe console.css sem redesenhar o visual). */
   const applyTheme = useCallback(
@@ -130,11 +139,13 @@ export const App: React.FC = () => {
         setDevices(devs);
         setStreams(appList);
         setPresets(presetList);
+        const normCfg = normalizeAppConfig(cfg);
+        setAppConfig(normCfg);
         const colors =
-          cfg.theme === "custom" && cfg.custom_theme
-            ? cfg.custom_theme
-            : themeColorsFor(cfg.theme);
-        applyTheme(colors, cfg.theme);
+          normCfg.theme === "custom" && normCfg.custom_theme
+            ? normCfg.custom_theme
+            : themeColorsFor(normCfg.theme);
+        applyTheme(colors, normCfg.theme);
       } catch (e) {
         console.error("Initialization error:", e);
       }
@@ -145,6 +156,13 @@ export const App: React.FC = () => {
     });
     const unlistenSync = api.onStateSynced((st) => {
       if (mounted) setState(st);
+    });
+    const unlistenCal = api.onMicCalibrationDone((res) => {
+      if (mounted) {
+        notify(
+          `Microfone calibrado! Ganho ${res.gain_db >= 0 ? "+" : ""}${res.gain_db.toFixed(1)} dB • Gate ${res.gate.toFixed(1)} • Comp ${res.compressor.toFixed(1)} • De-Esser ${res.deesser.toFixed(1)}`
+        );
+      }
     });
 
     const interval = window.setInterval(() => {
@@ -161,6 +179,7 @@ export const App: React.FC = () => {
       window.clearInterval(interval);
       unlistenTel.then((fn) => fn()).catch(() => {});
       unlistenSync.then((fn) => fn()).catch(() => {});
+      unlistenCal.then((fn) => fn()).catch(() => {});
     };
   }, []);
 
@@ -316,20 +335,67 @@ export const App: React.FC = () => {
     5: streams.filter((s) => s.sink_name === "easysound_vaio").length,
     6: streams.filter((s) => s.sink_name === "easysound_aux").length,
     7: streams.filter((s) => s.sink_name === "easysound_vaio3").length,
+    8: streams.filter((s) => s.sink_name === "easysound_game").length,
   };
 
+  const enabledStrips = appConfig.enabled_strips ?? DEFAULT_ENABLED_STRIPS;
+  const enabledBuses = appConfig.enabled_buses ?? DEFAULT_ENABLED_BUSES;
+
+  const studioStrips = state.strips.filter((s) => enabledStrips[s.id] ?? true);
   const visibleStrips =
     layoutMode === "studio"
-      ? [state.strips[0], state.strips[1], state.strips[5], state.strips[6], state.strips[7]]
+      ? studioStrips.length > 0
+        ? studioStrips
+        : [state.strips[0]]
       : state.strips;
 
+  const studioBuses = state.buses.filter((b) => enabledBuses[b.id] ?? true);
   const visibleBuses =
     layoutMode === "studio"
-      ? [state.buses[0], state.buses[1], state.buses[5], state.buses[6]]
+      ? studioBuses.length > 0
+        ? studioBuses
+        : [state.buses[0]]
       : state.buses;
 
   const hwOutputDevices = (devices?.output_devices ?? []).filter((d) => !d.is_easysound);
   const activeHwBus = state.buses[selectedHwOutTab] ?? state.buses[0];
+
+  // Detecta se algum perfil de EQ calibrado do KZ EDX Pro está ativo na saída física selecionada
+  const activeKzProfileIdx = activeHwBus.eq_enabled
+    ? KZ_EDX_PRO_PROFILES.findIndex((p) =>
+        p.bands.every((v, i) => Math.abs((activeHwBus.eq_bands[i] ?? 0) - v) < 0.05)
+      )
+    : -1;
+
+  const handleCycleKzEdxPro = () => {
+    const nextIdx = activeKzProfileIdx + 1;
+    if (nextIdx >= KZ_EDX_PRO_PROFILES.length) {
+      // Desliga o modo KZ EDX Pro (volta EQ flat/off na saída selecionada)
+      handleBusChange({
+        ...activeHwBus,
+        eq_enabled: false,
+        eq_bands: new Array(15).fill(0),
+      });
+      notify(`Modo KZ EDX Pro desativado em ${activeHwBus.label}`);
+      return;
+    }
+    const profile = KZ_EDX_PRO_PROFILES[nextIdx];
+    handleBusChange({
+      ...activeHwBus,
+      eq_enabled: true,
+      limiter_enabled: true,
+      eq_bands: [...profile.bands],
+    });
+    // Garante True-Peak Limiter de proteção auditiva para IEM sensível (112 dB)
+    if (!state.master.limiter_enabled || (state.master.limiter_ceiling_db ?? -0.5) > -1.0) {
+      handleMasterChange({
+        ...state.master,
+        limiter_enabled: true,
+        limiter_ceiling_db: -1.0,
+      });
+    }
+    notify(`KZ EDX Pro [${profile.short}] ativado em ${activeHwBus.label} — ${profile.desc}`);
+  };
   const inspectedStrip = inspectStripId !== null ? state.strips[inspectStripId] : null;
   const vaioIsDefault =
     devices?.output_devices.some((d) => d.name === "easysound_vaio" && d.is_default) ?? false;
@@ -357,9 +423,9 @@ export const App: React.FC = () => {
 
   return (
     <div className="studio-bg h-full w-full flex flex-col overflow-hidden text-slate-100">
-      {/* Flagship Top Navigation Bar */}
+      {/* Flagship Top Navigation Bar (fixed widths on live readouts -> zero horizontal jitter!) */}
       <header className="h-14 shrink-0 bg-[#0d121d]/90 backdrop-blur-xl border-b border-slate-800/90 px-4 flex items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-3 shrink-0">
           <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-violet-500/25 via-indigo-500/15 to-cyan-500/20 border border-violet-500/45 flex items-center justify-center text-violet-300 shadow-[0_0_20px_rgba(124,58,237,0.18)]">
             <AudioLines size={19} />
           </div>
@@ -368,12 +434,12 @@ export const App: React.FC = () => {
               EasySound <span className="text-violet-400">Pro</span>
             </div>
             <div className="text-[10.5px] font-medium text-slate-400">
-              Console de Áudio v1.2.0
+              Console de Áudio v1.3.0
             </div>
           </div>
         </div>
 
-        <nav className="flex items-center gap-1 bg-[#070a10] p-1 rounded-xl border border-slate-800/90">
+        <nav className="flex items-center gap-1 bg-[#070a10] p-1 rounded-xl border border-slate-800/90 shrink-0">
           {navItems.map((tab) => {
             const active = activeTab === tab.id;
             return (
@@ -386,7 +452,9 @@ export const App: React.FC = () => {
                     refreshStreamsAndDevices();
                   }
                 }}
-                className={`h-8 px-3.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all ${
+                className={`h-8 px-3 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 tabular-nums transition-all ${
+                  tab.id === "router" ? "min-w-[92px]" : ""
+                } ${
                   active
                     ? "bg-gradient-to-b from-slate-700/80 to-slate-800/90 text-white shadow-md ring-1 ring-white/10"
                     : "text-slate-400 hover:text-slate-100 hover:bg-white/[0.04]"
@@ -399,21 +467,25 @@ export const App: React.FC = () => {
           })}
         </nav>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 shrink-0">
           <div
-            className="h-8 px-2.5 rounded-lg bg-[#080c14] border border-slate-800 flex items-center gap-2 font-mono text-[10.5px] text-slate-300 tabular-nums"
+            className="h-8 w-[156px] shrink-0 px-2.5 rounded-lg bg-[#080c14] border border-slate-800 flex items-center justify-between font-mono text-[10.5px] text-slate-300 tabular-nums"
             title="Motor DSP Rust em tempo real"
           >
-            <span
-              className={`w-2 h-2 rounded-full ${
-                telemetry.engine_running
-                  ? "bg-indigo-400 shadow-[0_0_8px_#4F46E5]"
-                  : "bg-violet-400 shadow-[0_0_8px_#7C3AED]"
-              }`}
-            />
-            <span>{(telemetry.sample_rate / 1000).toFixed(0)}kHz</span>
+            <span className="flex items-center gap-1.5 shrink-0">
+              <span
+                className={`w-2 h-2 rounded-full shrink-0 ${
+                  telemetry.engine_running
+                    ? "bg-indigo-400 shadow-[0_0_8px_#4F46E5]"
+                    : "bg-violet-400 shadow-[0_0_8px_#7C3AED]"
+                }`}
+              />
+              <span>{(telemetry.sample_rate / 1000).toFixed(0)}kHz</span>
+            </span>
             <span className="text-slate-600">|</span>
-            <span>DSP {telemetry.cpu_load_pct.toFixed(1)}%</span>
+            <span className="w-[68px] text-right inline-block shrink-0">
+              DSP {telemetry.cpu_load_pct.toFixed(1)}%
+            </span>
           </div>
 
           <StudioSelect
@@ -460,7 +532,7 @@ export const App: React.FC = () => {
                     : "text-slate-400 hover:text-slate-200 border border-transparent"
                 }`}
               >
-                Modo Potato (8×8 Completo)
+                Modo Potato (9×8 Completo)
               </button>
             </div>
 
@@ -474,11 +546,91 @@ export const App: React.FC = () => {
               }`}
             >
               <Sparkles size={12} />
-              {showAdvancedFx ? "Ocultar Intellipan/FX nos Canais" : "Mostrar Intellipan/FX nos Canais"}
+              {showAdvancedFx ? "Ocultar Intellipan/FX" : "Intellipan/FX"}
+            </button>
+
+            {/* Botão Tosse (Push-to-Mute instantâneo) */}
+            <button
+              type="button"
+              onPointerDown={() => api.setCoughMute(true).catch(() => {})}
+              onPointerUp={() => api.setCoughMute(false).catch(() => {})}
+              onPointerLeave={() => {
+                if (telemetry.cough_mute_active) api.setCoughMute(false).catch(() => {});
+              }}
+              onPointerCancel={() => api.setCoughMute(false).catch(() => {})}
+              title="Botão Tosse (Push-to-Mute): segure para mutar o microfone instantaneamente (também disponível via atalho global em Configurações)"
+              className={`h-7 px-3 rounded-lg text-[11px] font-extrabold border flex items-center gap-1.5 transition-all ${
+                telemetry.cough_mute_active
+                  ? "bg-rose-500/40 border-rose-400 text-white shadow-[0_0_16px_rgba(244,63,94,0.5)]"
+                  : "bg-rose-500/10 hover:bg-rose-500/20 border-rose-500/40 text-rose-200"
+              }`}
+            >
+              <MicOff size={12} />
+              {telemetry.cough_mute_active ? "TOSSE: MUTADO!" : "Segurar: Tosse"}
+            </button>
+
+            {/* 1-Clique: Ouvir Minha Voz (Teste de retorno) */}
+            <button
+              type="button"
+              onClick={() =>
+                handleMasterChange({
+                  ...state.master,
+                  mic_monitor_test: !state.master.mic_monitor_test,
+                })
+              }
+              title="Retorna sua voz processada nos seus fones para testar efeitos sem mexer nas rotas do OBS"
+              className={`h-7 px-3 rounded-lg text-[11px] font-bold border flex items-center gap-1.5 transition-all ${
+                state.master.mic_monitor_test
+                  ? "bg-amber-500/30 border-amber-400 text-amber-100 shadow-[0_0_14px_rgba(245,158,11,0.3)]"
+                  : "bg-slate-900/90 border-slate-700/80 text-slate-300 hover:border-amber-400/60"
+              }`}
+            >
+              <Headphones size={12} />
+              {state.master.mic_monitor_test ? "Ouvindo Voz (ON)" : "Ouvir Voz"}
             </button>
           </div>
 
           <div className="flex items-center gap-2">
+            {/* 1-Clique: Modo Fone IEM KZ EDX Pro (alterna Harman -> FPS Passos -> Grave Limpo -> Off) */}
+            <button
+              type="button"
+              onClick={handleCycleKzEdxPro}
+              title={`Calibração acústica exclusiva para fones KZ EDX Pro na saída ${activeHwBus.label} (clique para alternar: Harman → FPS Passos → Grave Limpo → Off)`}
+              className={`h-7 px-3 rounded-lg text-[11px] font-bold border flex items-center gap-1.5 transition-all ${
+                activeKzProfileIdx >= 0
+                  ? "bg-cyan-500/25 border-cyan-400 text-cyan-100 shadow-[0_0_14px_rgba(34,211,238,0.28)]"
+                  : "bg-slate-900/90 hover:bg-cyan-500/15 border-slate-700/80 hover:border-cyan-500/50 text-slate-200"
+              }`}
+            >
+              <Headphones size={12} />
+              {activeKzProfileIdx >= 0
+                ? `KZ EDX Pro: ${KZ_EDX_PRO_PROFILES[activeKzProfileIdx].short}`
+                : "Modo KZ EDX Pro"}
+            </button>
+
+            {/* 1-Clique: Surround 7.1 Virtual Binaural (HRTF p/ KZ EDX Pro e Fones) */}
+            <button
+              type="button"
+              onClick={() => {
+                const next = !state.master.surround_71_enabled;
+                handleMasterChange({ ...state.master, surround_71_enabled: next });
+                notify(
+                  next
+                    ? "Surround 7.1 Virtual Binaural (HRTF) ATIVADO para seus fones!"
+                    : "Surround 7.1 Virtual desativado (Estéreo original)"
+                );
+              }}
+              title="Ativa som Surround 7.1 Virtual Binaural (FL/C/FR/SL/SR/RL/RR/LFE) otimizado para fones in-ear KZ EDX Pro"
+              className={`h-7 px-3 rounded-lg text-[11px] font-extrabold border flex items-center gap-1.5 transition-all ${
+                state.master.surround_71_enabled
+                  ? "bg-indigo-500/35 border-cyan-300 text-white shadow-[0_0_16px_rgba(34,211,238,0.32)]"
+                  : "bg-slate-900/90 hover:bg-indigo-500/20 border-slate-700/80 hover:border-cyan-400/60 text-slate-200"
+              }`}
+            >
+              <span>7.1</span>
+              {state.master.surround_71_enabled ? "ON" : "Virtual"}
+            </button>
+
             <button
               type="button"
               onClick={async () => {
@@ -558,7 +710,7 @@ export const App: React.FC = () => {
                 <span className="flex items-center gap-2">
                   <span className="text-violet-400">Entradas Físicas</span>
                   <span className="text-slate-600">•</span>
-                  <span className="text-cyan-400">Canais Virtuais (VAIO / AUX / VAIO3)</span>
+                  <span className="text-cyan-400">Canais Virtuais (VAIO / AUX / VAIO3 / GAME)</span>
                 </span>
                 <span className="text-[10px] font-medium normal-case text-slate-400">
                   Clique no botão de sliders em qualquer canal para abrir o DSP completo
@@ -702,8 +854,10 @@ export const App: React.FC = () => {
                   peakL={telemetry.master_peak_l}
                   peakR={telemetry.master_peak_r}
                   clipped={telemetry.master_clip}
+                  limiterGrDb={telemetry.master_limiter_gr_db ?? 0}
                   onChange={handleMasterChange}
                   onOpenAiStudio={() => setActiveTab("ai")}
+                  onOpenEqFx={() => setActiveTab("eqfx")}
                 />
               </div>
             </section>
@@ -749,11 +903,13 @@ export const App: React.FC = () => {
             strips={state.strips}
             selectedBusId={eqBusId}
             fx={state.fx}
+            master={state.master}
             duckerGrDb={telemetry.ducker_gr_db}
             onSelectBus={setEqBusId}
             onBusChange={handleBusChange}
             onStripChange={handleStripChange}
             onFxChange={handleFxChange}
+            onMasterChange={handleMasterChange}
           />
         )}
 
@@ -882,13 +1038,34 @@ export const App: React.FC = () => {
         )}
 
         {activeTab === "settings" && (
-          <SettingsView onNotify={notify} applyTheme={applyTheme} />
+          <SettingsView
+            strips={state.strips}
+            buses={state.buses}
+            onNotify={notify}
+            applyTheme={applyTheme}
+            onConfigChange={setAppConfig}
+          />
         )}
       </main>
 
       {inspectedStrip && (
         <StripInspectorModal
           strip={inspectedStrip}
+          isCalibrating={telemetry.calibrating_strip === inspectedStrip.id}
+          calibrationProgress={telemetry.calibration_progress ?? 0}
+          micMonitorTest={Boolean(state.master.mic_monitor_test)}
+          onToggleMicMonitor={() =>
+            handleMasterChange({
+              ...state.master,
+              mic_monitor_test: !state.master.mic_monitor_test,
+            })
+          }
+          onStartCalibration={(sid) => {
+            api
+              .startMicCalibration(sid)
+              .then(() => notify("Calibrando microfone… Fale normalmente por 5 segundos!"))
+              .catch((e) => notify(`Erro ao calibrar: ${String(e)}`));
+          }}
           onChange={handleStripChange}
           onToggleAi={handleStripToggleAi}
           onOpenAiStudio={() => setActiveTab("ai")}

@@ -126,7 +126,7 @@ export const SpectrumBridge: React.FC<SpectrumBridgeProps> = ({
       <div className="relative h-[78px] rounded-xl border border-slate-800 bg-[radial-gradient(ellipse_at_50%_100%,#122036_0%,#060910_100%)] overflow-hidden shadow-inner">
         <div className="absolute top-1.5 inset-x-2 flex items-center justify-between gap-2 z-10 pointer-events-none">
           <div className="flex items-center gap-1.5 pointer-events-auto">
-            <span className="font-mono text-[11px] font-bold tabular-nums text-cyan-300 bg-[#060a12]/85 border border-cyan-500/30 px-2 py-0.5 rounded-md">
+            <span className="w-[86px] text-center shrink-0 font-mono text-[11px] font-bold tabular-nums text-cyan-300 bg-[#060a12]/85 border border-cyan-500/30 px-2 py-0.5 rounded-md">
               {telemetry.monitor_lufs <= -68 ? "-∞" : telemetry.monitor_lufs.toFixed(1)} LUFS
             </span>
             <StudioSelect
@@ -165,7 +165,7 @@ export const SpectrumBridge: React.FC<SpectrumBridgeProps> = ({
             <button
               type="button"
               onClick={() => onToggleFxQuick("ducker")}
-              className={`h-6 px-2 rounded-md text-[9.5px] font-bold border transition-all ${
+              className={`h-6 min-w-[82px] px-2 rounded-md text-[9.5px] font-bold border tabular-nums transition-all ${
                 fx.ducker.enabled
                   ? "bg-indigo-500/20 border-indigo-400/70 text-indigo-200"
                   : "bg-[#090d16]/90 border-slate-800 text-slate-400 hover:text-slate-200"

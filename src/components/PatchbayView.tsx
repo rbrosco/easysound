@@ -22,7 +22,7 @@ export const PatchbayView: React.FC<PatchbayViewProps> = ({
   const [jsonText, setJsonText] = useState("");
 
   const svgW = 860;
-  const svgH = 340;
+  const svgH = 380;
   const leftX = 175;
   const rightX = 685;
 
@@ -35,7 +35,7 @@ export const PatchbayView: React.FC<PatchbayViewProps> = ({
               <Network size={16} />
             </div>
             <div>
-              <h2 className="text-sm font-bold text-slate-100">Mapa Visual de Conexões (Patchbay 8×8)</h2>
+              <h2 className="text-sm font-bold text-slate-100">Mapa Visual de Conexões (Patchbay 9×8)</h2>
               <p className="text-[11px] text-slate-400">
                 Visualização em tempo real do fluxo de sinal das entradas para os buses A1–A5 e B1–B3
               </p>
@@ -78,7 +78,7 @@ export const PatchbayView: React.FC<PatchbayViewProps> = ({
                 <g key={`in-${si}`}>
                   <rect x={12} y={y - 14} width={160} height={28} rx={7} fill="#141c2d" stroke={col} strokeWidth={1.2} />
                   <text x={22} y={y + 4} fill="#f1f5f9" fontSize={11} fontWeight={600} fontFamily="JetBrains Mono, monospace">
-                    {s.is_virtual ? (si === 5 ? "VAIO" : si === 6 ? "AUX" : "VAIO3") : `IN ${si + 1}`}: {s.name.slice(0, 12)}
+                    {s.is_virtual ? (si === 5 ? "VAIO" : si === 6 ? "AUX" : si === 7 ? "VAIO3" : "GAME") : `IN ${si + 1}`}: {s.name.slice(0, 11)}
                   </text>
                   <circle cx={leftX} cy={y} r={4.5} fill={col} />
                 </g>
@@ -121,7 +121,7 @@ export const PatchbayView: React.FC<PatchbayViewProps> = ({
             <div>
               Nós Virtuais:{" "}
               <strong className={devices?.virtual_devices_ready ? "text-indigo-400" : "text-rose-400"}>
-                {devices?.virtual_devices_ready ? "ATIVOS (VAIO / AUX / VAIO3 + Mic B1 / B2 / B3)" : "INATIVOS"}
+                {devices?.virtual_devices_ready ? "ATIVOS (VAIO / AUX / VAIO3 / GAME + Mic B1 / B2 / B3)" : "INATIVOS"}
               </strong>
             </div>
             <div>Entradas Físicas: <strong className="text-slate-100">{(devices?.input_devices ?? []).filter((d) => !d.is_easysound).length}</strong></div>

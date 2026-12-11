@@ -11,6 +11,7 @@ import type {
   FxState,
   MacroButton,
   MasterState,
+  MicCalibrationResult,
   MixerState,
   SoundpadSlot,
   StripState,
@@ -51,9 +52,13 @@ export const api = {
   exportStateJson: () => invoke<string>("export_state_json"),
   importStateJson: (json: string) => invoke<MixerState>("import_state_json", { json }),
 
-  /* Preferências de aplicação (bandeja e tema) */
+  /* Preferências de aplicação (bandeja, tema e atalhos globais) */
   getAppConfig: () => invoke<AppConfig>("get_app_config"),
-  saveAppConfig: (cfg: AppConfig) => invoke<void>("save_app_config", { cfg }),
+  saveAppConfig: (cfg: AppConfig) => invoke<string[]>("save_app_config", { cfg }),
+
+  /* Broadcast Pro (Botão Tosse Push-to-Mute & Calibragem Automática 5s) */
+  setCoughMute: (active: boolean) => invoke<boolean>("set_cough_mute", { active }),
+  startMicCalibration: (stripId: number) => invoke<void>("start_mic_calibration", { stripId }),
 
   /* Funções de IA de Áudio (EasySound Pro 1.2.0) */
   aiSetStripEnabled: (stripId: number, functionIdx: number, enabled: boolean) =>
@@ -91,4 +96,7 @@ export const api = {
 
   onStateSynced: (cb: (st: MixerState) => void): Promise<UnlistenFn> =>
     listen<MixerState>("state-synced", (e) => cb(e.payload)),
+
+  onMicCalibrationDone: (cb: (res: MicCalibrationResult) => void): Promise<UnlistenFn> =>
+    listen<MicCalibrationResult>("mic-calibration-done", (e) => cb(e.payload)),
 };

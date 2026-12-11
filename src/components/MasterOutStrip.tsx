@@ -1,5 +1,5 @@
 import React from "react";
-import { BrainCircuit, Mic, Radio, ShieldCheck, Volume2, VolumeX } from "lucide-react";
+import { BrainCircuit, Globe, Mic, Radio, ShieldCheck, Volume2, VolumeX } from "lucide-react";
 import { AI_FUNCTION, type MasterState } from "../types/mixer";
 import { Fader } from "./Fader";
 import { RotaryKnob } from "./RotaryKnob";
@@ -10,8 +10,10 @@ interface MasterOutStripProps {
   peakL: number;
   peakR: number;
   clipped: boolean;
+  limiterGrDb?: number;
   onChange: (next: MasterState) => void;
   onOpenAiStudio?: () => void;
+  onOpenEqFx?: () => void;
 }
 
 export const MasterOutStrip: React.FC<MasterOutStripProps> = ({
@@ -19,13 +21,21 @@ export const MasterOutStrip: React.FC<MasterOutStripProps> = ({
   peakL,
   peakR,
   clipped,
+  limiterGrDb = 0,
   onChange,
   onOpenAiStudio,
+  onOpenEqFx,
 }) => {
   const patch = (p: Partial<MasterState>) => onChange({ ...master, ...p });
   const masterAiActive = Boolean(
     master.ai?.enabled?.[AI_FUNCTION.MASTERING] ||
       master.ai?.enabled?.[AI_FUNCTION.LOUDNESS]
+  );
+  const spatialActive = Boolean(
+    (master.bass_enhancer ?? 0) > 0.1 ||
+      (master.srs_wow ?? 0) > 0.1 ||
+      (master.atmos_mode && master.atmos_mode !== "Off") ||
+      master.surround_71_enabled
   );
 
   const peakDb = (() => {
@@ -56,7 +66,7 @@ export const MasterOutStrip: React.FC<MasterOutStripProps> = ({
         />
       </div>
 
-      {/* Scope Toggle + OBS / Mic Master Output Options */}
+      {/* Scope Toggle + OBS / Mic / IA / Spatial Master Output Options */}
       <div className="flex flex-col gap-1">
         <button
           type="button"
@@ -114,6 +124,26 @@ export const MasterOutStrip: React.FC<MasterOutStripProps> = ({
             {masterAiActive ? "MASTER IA: ON" : "IA STUDIO"}
           </button>
         )}
+
+        {onOpenEqFx && (
+          <button
+            type="button"
+            onClick={onOpenEqFx}
+            title="Abrir Bass Enhancer, SRS WOW HD e Atmos 3D Spatial em EQ & Efeitos"
+            className={`h-6 px-2 rounded-lg text-[9px] font-bold border flex items-center justify-center gap-1 transition-all ${
+              spatialActive
+                ? "bg-cyan-500/25 border-cyan-400 text-cyan-100 shadow-[0_0_12px_rgba(34,211,238,0.28)]"
+                : "bg-[#0d121e] border-slate-800 text-slate-400 hover:text-cyan-200 hover:border-cyan-500/50"
+            }`}
+          >
+            <Globe size={10} />
+            {master.surround_71_enabled
+              ? "7.1 VIRTUAL: ON"
+              : spatialActive
+              ? "BASS / 3D: ON"
+              : "7.1 / BASS / 3D"}
+          </button>
+        )}
       </div>
 
       {/* Balance + Peak Readout */}
@@ -133,15 +163,19 @@ export const MasterOutStrip: React.FC<MasterOutStripProps> = ({
           onChange={(balance) => patch({ balance })}
         />
         <div className="flex flex-col items-end">
-          <span className="text-[8.5px] font-bold tracking-wider uppercase text-slate-500">PICO</span>
+          <span className="text-[8.5px] font-bold tracking-wider uppercase text-slate-500 tabular-nums">
+            {limiterGrDb > 0.2 ? `LIM -${limiterGrDb.toFixed(1)}` : "PICO"}
+          </span>
           <span
             className={`font-mono text-xs font-bold tabular-nums ${
-              clipped ? "text-rose-400" : "text-indigo-400"
+              clipped ? "text-amber-300" : "text-indigo-400"
             }`}
           >
             {peakDb}
           </span>
-          <span className="text-[8px] font-mono text-slate-500">dBFS</span>
+          <span className="text-[8px] font-mono text-slate-500">
+            TP {(master.limiter_ceiling_db ?? -0.5).toFixed(1)}dB
+          </span>
         </div>
       </div>
 
@@ -185,7 +219,7 @@ export const MasterOutStrip: React.FC<MasterOutStripProps> = ({
         <button
           type="button"
           onClick={() => patch({ limiter_enabled: !master.limiter_enabled })}
-          title="Limiter Master de proteção contra distorção"
+          title="True-Peak Lookahead Limiter (1.3ms) — evita distorção mesmo em picos altos"
           className={`h-7 rounded-lg flex items-center justify-center border transition-all ${
             master.limiter_enabled
               ? "bg-indigo-500/20 border-indigo-400/70 text-indigo-200"
@@ -195,6 +229,22 @@ export const MasterOutStrip: React.FC<MasterOutStripProps> = ({
           <ShieldCheck size={13} />
         </button>
       </div>
+
+      {/* Master A/B Bypass (Original vs Mastering IA / Bass / SRS / Atmos 3D) */}
+      {(masterAiActive || spatialActive) && (
+        <button
+          type="button"
+          onClick={() => patch({ bypass_fx: !master.bypass_fx })}
+          title="Comparação A/B: ouvir Master Original vs Processado (Mastering IA + Bass + SRS + Atmos 3D)"
+          className={`h-6 rounded-lg text-[9.5px] font-bold border transition-all ${
+            master.bypass_fx
+              ? "bg-amber-500/25 border-amber-400 text-amber-100"
+              : "bg-[#0d121e] border-slate-800 text-slate-400 hover:text-slate-100"
+          }`}
+        >
+          {master.bypass_fx ? "A/B: ORIGINAL (BYPASS)" : "A/B: FX MASTER ATIVO"}
+        </button>
+      )}
 
       {/* Hero Broadcast Mute Button */}
       <button

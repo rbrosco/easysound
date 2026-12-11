@@ -4,10 +4,11 @@ use serde_json::Value;
 use crate::state::{AppStreamInfo, AudioDeviceInfo, AudioDevicesSnapshot};
 
 /// Virtual Sinks (aparecem APENAS em "Saída" do Linux — tudo que sai dos apps entra no EasySound)
-pub const VIRTUAL_SINKS: [(&str, &str); 3] = [
+pub const VIRTUAL_SINKS: [(&str, &str); 4] = [
     ("easysound_vaio", "EasySound VAIO (Saída Principal)"),
     ("easysound_aux", "EasySound AUX (Saída Comms)"),
-    ("easysound_vaio3", "EasySound VAIO3 (Saída Música)"),
+    ("easysound_vaio3", "EasySound VAIO3 (Saída Web / Música)"),
+    ("easysound_game", "EasySound GAME (Saída Jogos)"),
 ];
 
 /// Virtual Microphones via module-pipe-source (aparecem APENAS em "Entrada" / Microfones — ZERO poluição em "Saída"!)

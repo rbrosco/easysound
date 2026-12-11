@@ -14,6 +14,16 @@ export type BusMode =
 
 export type TestToneMode = "Off" | "Sine440" | "PinkNoise" | "Sweep";
 
+export type AtmosMode = "Off" | "Movie" | "Music" | "Gaming" | "Voice";
+
+export const ATMOS_MODES: { id: AtmosMode; label: string; desc: string }[] = [
+  { id: "Off", label: "Desligado", desc: "Estéreo original" },
+  { id: "Movie", label: "Cinema 3D", desc: "Surround amplo + diálogo nítido + sub-grave" },
+  { id: "Music", label: "Música", desc: "Palco aberto natural de estúdio/concerto" },
+  { id: "Gaming", label: "Jogos 3D", desc: "Direção HRTF precisa para passos e tiros" },
+  { id: "Voice", label: "Voz / Podcast", desc: "Projeção frontal clara e acolhedora" },
+];
+
 export const BUS_LABELS = ["A1", "A2", "A3", "A4", "A5", "B1", "B2", "B3"] as const;
 
 export const BUS_MODES: BusMode[] = [
@@ -34,8 +44,43 @@ export const EQ_FREQUENCIES = [
   "1k", "1.6k", "2.5k", "4k", "6.3k", "10k", "16k",
 ] as const;
 
+export const KZ_EDX_PRO_PROFILES: {
+  id: string;
+  label: string;
+  short: string;
+  desc: string;
+  bands: number[];
+}[] = [
+  {
+    id: "harman",
+    label: "KZ EDX Pro (Harman)",
+    short: "Harman",
+    desc: "Limpa graves embolados, realça voz e remove agudos estridentes (uso diário / música / lives)",
+    bands: [-0.5, 0.5, -0.5, -2.0, -2.5, -2.0, 0.5, 1.8, 2.5, 0.5, -2.5, -1.5, -3.5, -2.0, -1.0],
+  },
+  {
+    id: "fps",
+    label: "KZ EDX Pro (FPS)",
+    short: "FPS Passos",
+    desc: "Passos cristalinos e tiros sem fadiga auditiva no KZ EDX Pro",
+    bands: [-3.0, -3.5, -3.5, -4.0, -3.0, -2.0, 0.5, 1.5, 2.0, 2.5, 1.5, 3.0, -3.5, -2.5, -1.0],
+  },
+  {
+    id: "music",
+    label: "KZ EDX Pro (Grave Limpo)",
+    short: "Grave Limpo",
+    desc: "Sub-grave encorpado e limpo sem abafar os médios nem cansar os ouvidos",
+    bands: [1.5, 2.5, 1.5, -1.0, -2.5, -2.0, 0.5, 1.5, 2.0, 0.5, -2.0, -1.0, -3.5, -2.0, -0.5],
+  },
+];
+
 export const EQ_PRESETS: Record<string, number[]> = {
   Flat: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+  "KZ EDX Pro (Harman)": KZ_EDX_PRO_PROFILES[0].bands,
+  "KZ EDX Pro (FPS)": KZ_EDX_PRO_PROFILES[1].bands,
+  "KZ EDX Pro (Grave Limpo)": KZ_EDX_PRO_PROFILES[2].bands,
+  "SRS WOW HD": [2.5, 3.0, 2.0, 0.5, -0.5, -1.0, 0.0, 0.5, 1.0, 1.5, 2.5, 2.5, 2.0, 3.0, 2.5],
+  "Atmos Cinema 3D": [3.0, 3.5, 2.5, 1.0, -0.5, -1.0, 0.5, 1.0, 1.5, 2.0, 2.5, 1.5, 0.5, 2.0, 2.5],
   "Voz Broadcast": [-5, -4, -2, 2.5, 1.5, -1.5, -2.5, -1, 0.5, 1.5, 2.5, 3.5, 2.5, 1.5, 0.5],
   "Passos / Jogos": [-3, -2, -1, 0, 0.5, 1, 1.5, 2, 3, 4.5, 5, 4, 2.5, 1, 0],
   "Graves Quentes": [3.5, 4, 3.5, 2.5, 1.5, 0.5, -0.5, 0, 0.5, 0.5, 1, 1.5, 1, 0.5, 0],
@@ -131,6 +176,118 @@ export const DEFAULT_MASTER_AI: MasterAiState = {
   mastering_strength: 0.5,
 };
 
+export interface MicCalibrationResult {
+  strip_id: number;
+  gain_db: number;
+  hpf_hz: number;
+  gate: number;
+  compressor: number;
+  deesser: number;
+  warmth: number;
+  rnnoise_enabled: boolean;
+  rnnoise_mix: number;
+  noise_floor_db: number;
+  speech_rms_db: number;
+}
+
+export interface VoicePreset {
+  id: string;
+  label: string;
+  desc: string;
+  patch: Partial<StripState>;
+}
+
+export const VOICE_PRESETS: VoicePreset[] = [
+  {
+    id: "podcast-quente",
+    label: "Podcast Quente",
+    desc: "Grave encorpado + compressão suave + de-esser",
+    patch: {
+      hpf_hz: 80,
+      eq_low: 2.5,
+      eq_mid: -1.0,
+      eq_high: 2.0,
+      compressor: 3.8,
+      gate: 2.0,
+      deesser: 3.5,
+      warmth: 4.5,
+      rnnoise_enabled: true,
+      rnnoise_mix: 0.9,
+      bypass_fx: false,
+    },
+  },
+  {
+    id: "voz-cristalina",
+    label: "Voz Cristalina",
+    desc: "Clareza máxima para reuniões e Discord",
+    patch: {
+      hpf_hz: 95,
+      eq_low: -1.0,
+      eq_mid: 1.5,
+      eq_high: 3.0,
+      compressor: 3.0,
+      gate: 2.4,
+      deesser: 4.0,
+      warmth: 2.0,
+      rnnoise_enabled: true,
+      rnnoise_mix: 1.0,
+      bypass_fx: false,
+    },
+  },
+  {
+    id: "radio-fm",
+    label: "Rádio FM",
+    desc: "Presença forte, punch e calor de locução",
+    patch: {
+      hpf_hz: 85,
+      eq_low: 3.5,
+      eq_mid: 1.0,
+      eq_high: 3.5,
+      compressor: 5.5,
+      gate: 2.5,
+      deesser: 4.5,
+      warmth: 6.5,
+      rnnoise_enabled: true,
+      rnnoise_mix: 0.95,
+      bypass_fx: false,
+    },
+  },
+  {
+    id: "asmr-limpo",
+    label: "ASMR / Suave",
+    desc: "Super limpo, sem compressão agressiva",
+    patch: {
+      hpf_hz: 60,
+      eq_low: 0.5,
+      eq_mid: 0.0,
+      eq_high: 1.5,
+      compressor: 1.5,
+      gate: 1.0,
+      deesser: 2.5,
+      warmth: 1.5,
+      rnnoise_enabled: true,
+      rnnoise_mix: 0.7,
+      bypass_fx: false,
+    },
+  },
+  {
+    id: "flat",
+    label: "Natural (Flat)",
+    desc: "Sem coloração — som original limpo",
+    patch: {
+      hpf_hz: 0,
+      eq_low: 0,
+      eq_mid: 0,
+      eq_high: 0,
+      compressor: 0,
+      gate: 0,
+      deesser: 0,
+      warmth: 0,
+      bypass_fx: false,
+    },
+  },
+];
+
 export interface StripState {
   id: number;
   name: string;
@@ -162,6 +319,10 @@ export interface StripState {
   phase_invert: boolean;
   stereo_width: number;
   duck_enable: boolean;
+  deesser?: number;
+  warmth?: number;
+  bypass_fx?: boolean;
+  sync_delay_ms?: number;
   ai?: StripAiState;
 }
 
@@ -180,6 +341,7 @@ export interface BusState {
   eq_bands: number[];
   reverb_return: number;
   delay_return: number;
+  sync_delay_ms?: number;
 }
 
 export interface MasterState {
@@ -188,10 +350,19 @@ export interface MasterState {
   dim: boolean;
   mono: boolean;
   limiter_enabled: boolean;
+  limiter_ceiling_db?: number;
   link_virtual_buses: boolean;
   balance: number;
   include_mic_in_master: boolean;
   send_master_to_obs: boolean;
+  mic_monitor_test?: boolean;
+  bypass_fx?: boolean;
+  bass_enhancer?: number;
+  srs_wow?: number;
+  atmos_mode?: AtmosMode;
+  atmos_depth?: number;
+  surround_71_enabled?: boolean;
+  surround_71_room?: number;
   ai?: MasterAiState;
 }
 
@@ -342,13 +513,17 @@ export interface AudioTelemetry {
   strip_ai_lufs?: number[];
   master_ai_lufs?: number;
   master_ai_gain_db?: number;
+  master_limiter_gr_db?: number;
+  cough_mute_active?: boolean;
+  calibrating_strip?: number;
+  calibration_progress?: number;
 }
 
 export const EMPTY_TELEMETRY: AudioTelemetry = {
-  strip_peaks_l: [0, 0, 0, 0, 0, 0, 0, 0],
-  strip_peaks_r: [0, 0, 0, 0, 0, 0, 0, 0],
-  strip_gr_db: [0, 0, 0, 0, 0, 0, 0, 0],
-  strip_vad: [0, 0, 0, 0, 0, 0, 0, 0],
+  strip_peaks_l: [0, 0, 0, 0, 0, 0, 0, 0, 0],
+  strip_peaks_r: [0, 0, 0, 0, 0, 0, 0, 0, 0],
+  strip_gr_db: [0, 0, 0, 0, 0, 0, 0, 0, 0],
+  strip_vad: [0, 0, 0, 0, 0, 0, 0, 0, 0],
   bus_peaks_l: [0, 0, 0, 0, 0, 0, 0, 0],
   bus_peaks_r: [0, 0, 0, 0, 0, 0, 0, 0],
   bus_clip: [false, false, false, false, false, false, false, false],
@@ -369,10 +544,14 @@ export const EMPTY_TELEMETRY: AudioTelemetry = {
   sample_rate: 48000,
   block_size: 256,
   engine_running: false,
-  strip_ai_class: [0, 0, 0, 0, 0, 0, 0, 0],
-  strip_ai_lufs: [-70, -70, -70, -70, -70, -70, -70, -70],
+  strip_ai_class: [0, 0, 0, 0, 0, 0, 0, 0, 0],
+  strip_ai_lufs: [-70, -70, -70, -70, -70, -70, -70, -70, -70],
   master_ai_lufs: -70,
   master_ai_gain_db: 0,
+  master_limiter_gr_db: 0,
+  cough_mute_active: false,
+  calibrating_strip: -1,
+  calibration_progress: 0,
 };
 
 /* ========================================================================
@@ -395,14 +574,55 @@ export interface AppConfig {
   minimize_to_tray: boolean;
   theme: string;
   custom_theme: ThemeColors | null;
+  global_hotkeys_enabled: boolean;
+  cough_shortcut: string;
+  mic_mute_shortcut: string;
+  master_mute_shortcut: string;
+  enabled_strips?: boolean[];
+  enabled_buses?: boolean[];
 }
+
+export const DEFAULT_ENABLED_STRIPS: boolean[] = [
+  true, true, false, false, false, true, true, true, true,
+];
+
+export const DEFAULT_ENABLED_BUSES: boolean[] = [
+  true, true, false, false, false, true, true, false,
+];
 
 export const DEFAULT_APP_CONFIG: AppConfig = {
   start_in_tray: false,
   minimize_to_tray: true,
   theme: "easysound-dark",
   custom_theme: null,
+  global_hotkeys_enabled: true,
+  cough_shortcut: "Ctrl+Shift+M",
+  mic_mute_shortcut: "Ctrl+Shift+F1",
+  master_mute_shortcut: "Ctrl+Shift+F2",
+  enabled_strips: [...DEFAULT_ENABLED_STRIPS],
+  enabled_buses: [...DEFAULT_ENABLED_BUSES],
 };
+
+export function normalizeAppConfig(cfg: AppConfig): AppConfig {
+  const strips = [...DEFAULT_ENABLED_STRIPS];
+  if (Array.isArray(cfg.enabled_strips)) {
+    for (let i = 0; i < Math.min(cfg.enabled_strips.length, 9); i++) {
+      strips[i] = Boolean(cfg.enabled_strips[i]);
+    }
+  }
+  const buses = [...DEFAULT_ENABLED_BUSES];
+  if (Array.isArray(cfg.enabled_buses)) {
+    for (let i = 0; i < Math.min(cfg.enabled_buses.length, 8); i++) {
+      buses[i] = Boolean(cfg.enabled_buses[i]);
+    }
+  }
+  return {
+    ...DEFAULT_APP_CONFIG,
+    ...cfg,
+    enabled_strips: strips,
+    enabled_buses: buses,
+  };
+}
 
 /* Temas pré-definidos (paleta roxo/azul EasySound Pro) */
 export interface ThemePreset {
