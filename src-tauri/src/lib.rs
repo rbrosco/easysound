@@ -10,6 +10,7 @@ use tauri::{Emitter, Manager, State};
 
 use crate::audio::engine::AudioEngine;
 use crate::audio::pulse_ctl;
+use crate::audio::ai::{AiFunction, MasteringPreset};
 use crate::config::{load_app_config, AppConfig};
 use crate::state::{
     AppStreamInfo, AudioDevicesSnapshot, BusState, DeckConfig, FxState, MacroAction, MacroButton,
@@ -369,6 +370,216 @@ fn save_app_config(rt: State<'_, AppRuntime>, cfg: AppConfig) -> Result<(), Stri
     Ok(())
 }
 
+// ========================================================================
+// AI audio control commands (EasySound Pro 1.1.0)
+// ========================================================================
+
+#[tauri::command]
+fn ai_set_strip_enabled(
+    rt: State<'_, AppRuntime>,
+    strip_id: usize,
+    function_idx: usize,
+    enabled: bool,
+) -> Result<MixerState, String> {
+    if strip_id >= 8 || function_idx >= AiFunction::COUNT {
+        return Err("Invalid strip or AI function index".into());
+    }
+    let snapshot = {
+        let mut st = rt.engine.state.write();
+        if let Some(s) = st.strips.get_mut(strip_id) {
+            s.ai.enabled[function_idx] = enabled;
+        } else {
+            return Err("Strip not found".into());
+        }
+        st.clone()
+    };
+    let _ = presets::save_persisted_state(&snapshot);
+    Ok(snapshot)
+}
+
+#[tauri::command]
+fn ai_set_stem_gains(
+    rt: State<'_, AppRuntime>,
+    strip_id: usize,
+    vocals: f32,
+    drums: f32,
+    bass: f32,
+    other: f32,
+) -> Result<MixerState, String> {
+    if strip_id >= 8 {
+        return Err("Invalid strip id".into());
+    }
+    let snapshot = {
+        let mut st = rt.engine.state.write();
+        if let Some(s) = st.strips.get_mut(strip_id) {
+            s.ai.stem_vocal_gain = vocals.clamp(0.0, 2.0);
+            s.ai.stem_drums_gain = drums.clamp(0.0, 2.0);
+            s.ai.stem_bass_gain = bass.clamp(0.0, 2.0);
+            s.ai.stem_other_gain = other.clamp(0.0, 2.0);
+        } else {
+            return Err("Strip not found".into());
+        }
+        st.clone()
+    };
+    let _ = presets::save_persisted_state(&snapshot);
+    Ok(snapshot)
+}
+
+#[tauri::command]
+fn ai_set_auto_mix_target(
+    rt: State<'_, AppRuntime>,
+    strip_id: usize,
+    target_db: f32,
+) -> Result<MixerState, String> {
+    if strip_id >= 8 {
+        return Err("Invalid strip id".into());
+    }
+    let snapshot = {
+        let mut st = rt.engine.state.write();
+        if let Some(s) = st.strips.get_mut(strip_id) {
+            s.ai.auto_mix_target_db = target_db.clamp(-48.0, 0.0);
+        } else {
+            return Err("Strip not found".into());
+        }
+        st.clone()
+    };
+    let _ = presets::save_persisted_state(&snapshot);
+    Ok(snapshot)
+}
+
+#[tauri::command]
+fn ai_set_loudness_target(
+    rt: State<'_, AppRuntime>,
+    strip_id: usize,
+    lufs: f32,
+) -> Result<MixerState, String> {
+    if strip_id >= 8 {
+        return Err("Invalid strip id".into());
+    }
+    let snapshot = {
+        let mut st = rt.engine.state.write();
+        if let Some(s) = st.strips.get_mut(strip_id) {
+            s.ai.loudness_target_lufs = lufs.clamp(-40.0, -5.0);
+        } else {
+            return Err("Strip not found".into());
+        }
+        st.clone()
+    };
+    let _ = presets::save_persisted_state(&snapshot);
+    Ok(snapshot)
+}
+
+#[tauri::command]
+fn ai_set_auto_eq_strength(rt: State<'_, AppRuntime>, strip_id: usize, strength: f32) -> Result<MixerState, String> {
+    if strip_id >= 8 {
+        return Err("Invalid strip id".into());
+    }
+    let snapshot = {
+        let mut st = rt.engine.state.write();
+        if let Some(s) = st.strips.get_mut(strip_id) {
+            s.ai.auto_eq_strength = strength.clamp(0.0, 1.0);
+        } else {
+            return Err("Strip not found".into());
+        }
+        st.clone()
+    };
+    let _ = presets::save_persisted_state(&snapshot);
+    Ok(snapshot)
+}
+
+#[tauri::command]
+fn ai_set_adv_noise_strength(rt: State<'_, AppRuntime>, strip_id: usize, strength: f32) -> Result<MixerState, String> {
+    if strip_id >= 8 {
+        return Err("Invalid strip id".into());
+    }
+    let snapshot = {
+        let mut st = rt.engine.state.write();
+        if let Some(s) = st.strips.get_mut(strip_id) {
+            s.ai.adv_noise_strength = strength.clamp(0.0, 1.0);
+        } else {
+            return Err("Strip not found".into());
+        }
+        st.clone()
+    };
+    let _ = presets::save_persisted_state(&snapshot);
+    Ok(snapshot)
+}
+
+#[tauri::command]
+fn ai_set_aec_depth(rt: State<'_, AppRuntime>, strip_id: usize, depth_db: f32) -> Result<MixerState, String> {
+    if strip_id >= 8 {
+        return Err("Invalid strip id".into());
+    }
+    let snapshot = {
+        let mut st = rt.engine.state.write();
+        if let Some(s) = st.strips.get_mut(strip_id) {
+            s.ai.aec_depth_db = depth_db.clamp(-48.0, -6.0);
+        } else {
+            return Err("Strip not found".into());
+        }
+        st.clone()
+    };
+    let _ = presets::save_persisted_state(&snapshot);
+    Ok(snapshot)
+}
+
+#[tauri::command]
+fn ai_set_master_enabled(
+    rt: State<'_, AppRuntime>,
+    function_idx: usize,
+    enabled: bool,
+) -> Result<MixerState, String> {
+    if function_idx >= AiFunction::COUNT {
+        return Err("Invalid AI function index".into());
+    }
+    let snapshot = {
+        let mut st = rt.engine.state.write();
+        st.master.ai.enabled[function_idx] = enabled;
+        st.clone()
+    };
+    let _ = presets::save_persisted_state(&snapshot);
+    Ok(snapshot)
+}
+
+#[tauri::command]
+fn ai_set_mastering(
+    rt: State<'_, AppRuntime>,
+    preset_idx: usize,
+    strength: f32,
+) -> Result<MixerState, String> {
+    let preset = match preset_idx {
+        0 => MasteringPreset::Streaming,
+        1 => MasteringPreset::Broadcast,
+        2 => MasteringPreset::Cd,
+        3 => MasteringPreset::Loud,
+        _ => return Err("Invalid mastering preset index".into()),
+    };
+    let snapshot = {
+        let mut st = rt.engine.state.write();
+        st.master.ai.mastering_preset = preset;
+        st.master.ai.mastering_strength = strength.clamp(0.0, 1.0);
+        st.clone()
+    };
+    let _ = presets::save_persisted_state(&snapshot);
+    Ok(snapshot)
+}
+
+#[tauri::command]
+fn ai_set_master_loudness_target(rt: State<'_, AppRuntime>, lufs: f32) -> Result<MixerState, String> {
+    let snapshot = {
+        let mut st = rt.engine.state.write();
+        st.master.ai.loudness_target_lufs = lufs.clamp(-40.0, -5.0);
+        st.clone()
+    };
+    let _ = presets::save_persisted_state(&snapshot);
+    Ok(snapshot)
+}
+
+#[tauri::command]
+fn ai_list_functions() -> Vec<String> {
+    AiFunction::all().iter().map(|f| f.name().to_string()).collect()
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     env_logger::init();
@@ -499,6 +710,17 @@ pub fn run() {
             import_state_json,
             get_app_config,
             save_app_config,
+            ai_set_strip_enabled,
+            ai_set_master_enabled,
+            ai_set_stem_gains,
+            ai_set_auto_mix_target,
+            ai_set_loudness_target,
+            ai_set_auto_eq_strength,
+            ai_set_adv_noise_strength,
+            ai_set_aec_depth,
+            ai_set_mastering,
+            ai_set_master_loudness_target,
+            ai_list_functions,
         ])
         .build(tauri::generate_context!())
         .expect("Error while building EasySound Pro")

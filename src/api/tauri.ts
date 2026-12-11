@@ -55,6 +55,29 @@ export const api = {
   getAppConfig: () => invoke<AppConfig>("get_app_config"),
   saveAppConfig: (cfg: AppConfig) => invoke<void>("save_app_config", { cfg }),
 
+  /* Funções de IA de Áudio (EasySound Pro 1.2.0) */
+  aiSetStripEnabled: (stripId: number, functionIdx: number, enabled: boolean) =>
+    invoke<MixerState>("ai_set_strip_enabled", { stripId, functionIdx, enabled }),
+  aiSetMasterEnabled: (functionIdx: number, enabled: boolean) =>
+    invoke<MixerState>("ai_set_master_enabled", { functionIdx, enabled }),
+  aiSetStemGains: (stripId: number, vocals: number, drums: number, bass: number, other: number) =>
+    invoke<MixerState>("ai_set_stem_gains", { stripId, vocals, drums, bass, other }),
+  aiSetAutoMixTarget: (stripId: number, targetDb: number) =>
+    invoke<MixerState>("ai_set_auto_mix_target", { stripId, targetDb }),
+  aiSetLoudnessTarget: (stripId: number, lufs: number) =>
+    invoke<MixerState>("ai_set_loudness_target", { stripId, lufs }),
+  aiSetAutoEqStrength: (stripId: number, strength: number) =>
+    invoke<MixerState>("ai_set_auto_eq_strength", { stripId, strength }),
+  aiSetAdvNoiseStrength: (stripId: number, strength: number) =>
+    invoke<MixerState>("ai_set_adv_noise_strength", { stripId, strength }),
+  aiSetAecDepth: (stripId: number, depthDb: number) =>
+    invoke<MixerState>("ai_set_aec_depth", { stripId, depthDb }),
+  aiSetMastering: (presetIdx: number, strength: number) =>
+    invoke<MixerState>("ai_set_mastering", { presetIdx, strength }),
+  aiSetMasterLoudnessTarget: (lufs: number) =>
+    invoke<MixerState>("ai_set_master_loudness_target", { lufs }),
+  aiListFunctions: () => invoke<string[]>("ai_list_functions"),
+
   pickAudioFile: async (): Promise<string | null> => {
     const selected = await open({
       multiple: false,

@@ -84,6 +84,19 @@ impl StereoBiquad {
         self.a2 = (1.0 - alpha) / a0;
     }
 
+    pub fn set_bandpass(&mut self, fs: f32, freq: f32, q: f32) {
+        let f = freq.clamp(20.0, fs * 0.45);
+        let w0 = 2.0 * PI * f / fs;
+        let cos_w0 = w0.cos();
+        let alpha = w0.sin() / (2.0 * q.max(0.1));
+        let a0 = 1.0 + alpha;
+        self.b0 = alpha / a0;
+        self.b1 = 0.0;
+        self.b2 = -alpha / a0;
+        self.a1 = (-2.0 * cos_w0) / a0;
+        self.a2 = (1.0 - alpha) / a0;
+    }
+
     pub fn set_peaking(&mut self, fs: f32, freq: f32, q: f32, gain_db: f32) {
         if gain_db.abs() < 0.05 {
             self.set_bypass();

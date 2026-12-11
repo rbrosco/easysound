@@ -19,16 +19,39 @@ pub struct ThemeColors {
 }
 
 /// Preferências de aplicação persistidas (independente do estado do mixer).
-#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AppConfig {
     /// Inicia o app escondido, visível apenas na bandeja do sistema.
+    #[serde(default)]
     pub start_in_tray: bool,
     /// Ao clicar em "X" da janela, esconde para a bandeja em vez de encerrar.
+    #[serde(default = "default_minimize_to_tray")]
     pub minimize_to_tray: bool,
     /// Nome do tema pré-definido ativo ou "custom".
+    #[serde(default = "default_theme_name")]
     pub theme: String,
     /// Cores customizadas quando theme == "custom".
+    #[serde(default)]
     pub custom_theme: Option<ThemeColors>,
+}
+
+fn default_minimize_to_tray() -> bool {
+    true
+}
+
+fn default_theme_name() -> String {
+    "easysound-dark".to_string()
+}
+
+impl Default for AppConfig {
+    fn default() -> Self {
+        Self {
+            start_in_tray: false,
+            minimize_to_tray: true,
+            theme: default_theme_name(),
+            custom_theme: None,
+        }
+    }
 }
 
 const APP_CONFIG_FILE: &str = "easysound_app_config.json";
@@ -74,12 +97,15 @@ mod tests {
     #[test]
     fn roundtrip_default_config() {
         let cfg = AppConfig::default();
-        let path = app_config_path();
-        let _ = save_app_config(&cfg);
-        let loaded = load_app_config();
+        let tmp_path = std::env::temp_dir().join("easysound_test_app_config.json");
+        let json = serde_json::to_string_pretty(&cfg).expect("serialize config");
+        fs::write(&tmp_path, &json).expect("write tmp config");
+        let raw = fs::read_to_string(&tmp_path).expect("read tmp config");
+        let loaded: AppConfig = serde_json::from_str(&raw).expect("deserialize config");
         assert_eq!(loaded.start_in_tray, cfg.start_in_tray);
         assert_eq!(loaded.minimize_to_tray, cfg.minimize_to_tray);
         assert_eq!(loaded.theme, cfg.theme);
-        let _ = fs::remove_file(path);
+        assert!(loaded.minimize_to_tray);
+        let _ = fs::remove_file(&tmp_path);
     }
 }

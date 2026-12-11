@@ -12,8 +12,12 @@ use crate::audio::deck::{
     decode_audio_file, synthesize_builtin_sfx, AudioClip, SharedDeck, SharedRecorder,
     TapeDeckPlayer, WavRecorder, ENGINE_SAMPLE_RATE,
 };
+use crate::audio::ai::{
+    loudness::LoudnessNormalizer, mastering::MasteringChain, speech_music::Classification, AiChain,
+    AiFunction, StemGains,
+};
 use crate::audio::dsp::{
-    apply_bus_mode, db_to_lin, AutoDuckerDsp, BusEq15, FreeverbDsp, SpectrumAnalyzer,
+    apply_bus_mode, db_to_lin, lin_to_db, AutoDuckerDsp, BusEq15, FreeverbDsp, SpectrumAnalyzer,
     StereoDelayDsp, StripDsp,
 };
 use crate::audio::io_backend::{capture_worker, pipe_playback_worker, playback_worker};
@@ -371,7 +375,7 @@ fn run_dsp_loop(
     let block_dur = Duration::from_nanos((BLOCK_SIZE as u64 * 1_000_000_000) / ENGINE_SAMPLE_RATE as u64);
 
     let mut strip_dsps: Vec<StripDsp> = (0..NUM_STRIPS)
-        .map(|i| StripDsp::new(fs, true))
+        .map(|_i| StripDsp::new(fs, true))
         .collect();
     let mut bus_eqs: Vec<BusEq15> = (0..NUM_BUSES).map(|_| BusEq15::new(fs)).collect();
     let mut bus_smooth_gain = [1.0_f32; NUM_BUSES];
@@ -380,6 +384,11 @@ fn run_dsp_loop(
     let mut delay = StereoDelayDsp::new(fs);
     let mut ducker = AutoDuckerDsp::new(fs);
     let mut analyzer = SpectrumAnalyzer::new(fs);
+    let mut strip_ai: Vec<AiChain> = (0..NUM_STRIPS).map(|_| AiChain::new(fs)).collect();
+    let mut bus_master_ai: Vec<MasteringChain> =
+        (0..NUM_BUSES).map(|_| MasteringChain::new(fs)).collect();
+    let mut bus_master_loudness: Vec<LoudnessNormalizer> =
+        (0..NUM_BUSES).map(|_| LoudnessNormalizer::new(fs)).collect();
 
     // Pre-allocated working buffers (zero heap allocation inside real-time loop!)
     let mut strip_raw_l = vec![vec![0.0_f32; BLOCK_SIZE]; NUM_STRIPS];
@@ -418,6 +427,10 @@ fn run_dsp_loop(
     let mut tel_master_r = 0.0_f32;
     let mut tel_master_clip = false;
     let mut tel_deck_peak = 0.0_f32;
+    let mut tel_strip_ai_class = [0u8; NUM_STRIPS];
+    let mut tel_strip_ai_lufs = [-70.0_f32; NUM_STRIPS];
+    let mut tel_master_ai_lufs = -70.0_f32;
+    let mut tel_master_ai_gain_db = 0.0_f32;
     let mut block_counter: u32 = 0;
     let mut cpu_ema = 0.0_f32;
 
@@ -485,7 +498,7 @@ fn run_dsp_loop(
             let effective_mute = s.mute || (any_solo && !s.solo);
             let strip_duck = if s.duck_enable { duck_lin } else { 1.0 };
 
-            let (pk_l, pk_r) = strip_dsps[i].process_block(
+            let (mut pk_l, mut pk_r) = strip_dsps[i].process_block(
                 &mut strip_proc_l[i],
                 &mut strip_proc_r[i],
                 s.hpf_hz,
@@ -510,6 +523,131 @@ fn run_dsp_loop(
                 s.stereo_width,
                 effective_mute,
             );
+
+            // =========================================================================
+            // AI per-strip chain (runs after the classic DSP strip, before telemetry)
+            // =========================================================================
+            let mut ai_modified = false;
+            {
+                let s_ai = &st.strips[i].ai;
+                let chain = &mut strip_ai[i];
+
+                let need_classify = s_ai.enabled[AiFunction::SpeechMusicDetection as usize]
+                    || s_ai.enabled[AiFunction::AutoMix as usize]
+                    || s_ai.enabled[AiFunction::AdvancedNoiseSuppression as usize];
+
+                let class = if need_classify {
+                    let c = chain
+                        .speech_music
+                        .classify(&strip_proc_l[i], &strip_proc_r[i]);
+                    tel_strip_ai_class[i] = c.class.as_u8();
+                    c
+                } else {
+                    tel_strip_ai_class[i] = 0;
+                    Classification::default()
+                };
+
+                // 1. Stem separation: remix vocals/drums/bass/other with user gains
+                if s_ai.enabled[AiFunction::StemSeparation as usize] {
+                    let gains = StemGains {
+                        vocals: s_ai.stem_vocal_gain,
+                        drums: s_ai.stem_drums_gain,
+                        bass: s_ai.stem_bass_gain,
+                        other: s_ai.stem_other_gain,
+                    };
+                    chain
+                        .stem
+                        .process(&mut strip_proc_l[i], &mut strip_proc_r[i], &gains);
+                    ai_modified = true;
+                }
+
+                // 2. Advanced noise suppression (beyond RNNoise)
+                if s_ai.enabled[AiFunction::AdvancedNoiseSuppression as usize] {
+                    chain.noise_sup.set_vad(class.speech_confidence.max(strip_dsps[i].last_vad));
+                    chain.noise_sup.set_strength(s_ai.adv_noise_strength);
+                    chain.noise_sup.process_block(
+                        &mut strip_proc_l[i],
+                        &mut strip_proc_r[i],
+                        s_ai.adv_noise_strength,
+                    );
+                    ai_modified = true;
+                }
+
+                // 3. Acoustic Echo Cancellation (reference = previous master monitor output)
+                if s_ai.enabled[AiFunction::AcousticEchoCancellation as usize] {
+                    chain.aec.set_enabled(true);
+                    chain.aec.set_depth(s_ai.aec_depth_db);
+                    let _ = chain.aec.process_block(
+                        &mut strip_proc_l[i],
+                        &mut strip_proc_r[i],
+                        &master_l,
+                        &master_r,
+                    );
+                    ai_modified = true;
+                }
+
+                // 4. Automatic EQ: analyze spectral balance + apply corrective curve
+                if s_ai.enabled[AiFunction::AutoEq as usize] {
+                    chain.auto_eq.set_strength(s_ai.auto_eq_strength);
+                    let curve = chain
+                        .auto_eq
+                        .analyze(&strip_proc_l[i], &strip_proc_r[i]);
+                    chain
+                        .auto_eq
+                        .apply(&mut strip_proc_l[i], &mut strip_proc_r[i], &curve);
+                    ai_modified = true;
+                }
+
+                // 5. Loudness normalization: measure LUFS + ride gain to target
+                if s_ai.enabled[AiFunction::LoudnessNormalization as usize] {
+                    chain
+                        .loudness
+                        .set_target(s_ai.loudness_target_lufs);
+                    let (mom_lufs, _, gain) = chain
+                        .loudness
+                        .process_block(&strip_proc_l[i], &strip_proc_r[i]);
+                    tel_strip_ai_lufs[i] = mom_lufs;
+                    for k in 0..strip_proc_l[i].len() {
+                        strip_proc_l[i][k] *= gain;
+                        strip_proc_r[i][k] *= gain;
+                    }
+                    ai_modified = true;
+                } else {
+                    tel_strip_ai_lufs[i] = -70.0;
+                }
+
+                // 6. Intelligent auto-mix: ride strip gain toward target level
+                if s_ai.enabled[AiFunction::AutoMix as usize] {
+                    let target_db = if s_ai.enabled[AiFunction::SpeechMusicDetection as usize] {
+                        class.suggested_target_db()
+                    } else {
+                        s_ai.auto_mix_target_db
+                    };
+                    // Measure current block RMS for stable level tracking
+                    let mut sum_sq = 0.0_f32;
+                    for k in 0..BLOCK_SIZE {
+                        let m = (strip_proc_l[i][k] + strip_proc_r[i][k]) * 0.5;
+                        sum_sq += m * m;
+                    }
+                    let rms_db = lin_to_db((sum_sq / BLOCK_SIZE as f32).sqrt().max(1e-6));
+                    let mix_gain = chain.auto_mix.ride_strip(i, rms_db, target_db);
+                    for k in 0..strip_proc_l[i].len() {
+                        strip_proc_l[i][k] *= mix_gain;
+                        strip_proc_r[i][k] *= mix_gain;
+                    }
+                    ai_modified = true;
+                }
+            }
+
+            // Re-peak after AI gain staging for accurate telemetry
+            if ai_modified {
+                pk_l = 0.0;
+                pk_r = 0.0;
+                for k in 0..BLOCK_SIZE {
+                    pk_l = pk_l.max(strip_proc_l[i][k].abs());
+                    pk_r = pk_r.max(strip_proc_r[i][k].abs());
+                }
+            }
 
             tel_strip_l[i] = tel_strip_l[i].max(pk_l);
             tel_strip_r[i] = tel_strip_r[i].max(pk_r);
@@ -666,6 +804,7 @@ fn run_dsp_loop(
             let mut pk_r = 0.0_f32;
             let mut clipped = false;
 
+            // Apply per-bus & Master gain/balance/mono before Master AI Mastering & Limiter
             for k in 0..BLOCK_SIZE {
                 bus_smooth_gain[b] += (target_g - bus_smooth_gain[b]) * 0.02;
                 let mut l = bus_l[b][k] * bus_smooth_gain[b];
@@ -681,6 +820,48 @@ fn run_dsp_loop(
                         r = m;
                     }
                 }
+                bus_l[b][k] = l;
+                bus_r[b][k] = r;
+            }
+
+            // Master AI Stage (Loudness Normalization & AI Mastering) — applied directly to
+            // hardware / Master-linked buses so listeners, OBS Mix (B2), FFT and Recorder all hear it!
+            if apply_master && !bus.mute && !st.master.mute && (bus.device_name.is_some() || b == 0) {
+                let m_ai = &st.master.ai;
+                let master_loud_on = m_ai.enabled[AiFunction::LoudnessNormalization as usize];
+                let master_ai_on = m_ai.enabled[AiFunction::AiMastering as usize];
+
+                if master_loud_on && !master_ai_on {
+                    bus_master_loudness[b].set_target(m_ai.loudness_target_lufs);
+                    let (mom_lufs, _, gain) =
+                        bus_master_loudness[b].process_block(&bus_l[b], &bus_r[b]);
+                    for k in 0..BLOCK_SIZE {
+                        bus_l[b][k] *= gain;
+                        bus_r[b][k] *= gain;
+                    }
+                    if b == 0 || bus.device_name.is_some() {
+                        tel_master_ai_lufs = mom_lufs;
+                        tel_master_ai_gain_db = lin_to_db(gain);
+                    }
+                } else if master_ai_on {
+                    bus_master_ai[b].set_preset(m_ai.mastering_preset);
+                    bus_master_ai[b].set_strength(m_ai.mastering_strength);
+                    let (mom_lufs, _, out_gain_db) =
+                        bus_master_ai[b].process_block(&mut bus_l[b], &mut bus_r[b]);
+                    if b == 0 || bus.device_name.is_some() {
+                        tel_master_ai_lufs = mom_lufs;
+                        tel_master_ai_gain_db = out_gain_db;
+                    }
+                } else if b == 0 {
+                    tel_master_ai_lufs = -70.0;
+                    tel_master_ai_gain_db = 0.0;
+                }
+            }
+
+            // Protective Bus/Master Limiter & Peak Metering
+            for k in 0..BLOCK_SIZE {
+                let mut l = bus_l[b][k];
+                let mut r = bus_r[b][k];
 
                 if l.abs() > 0.99 || r.abs() > 0.99 {
                     clipped = true;
@@ -846,6 +1027,10 @@ fn run_dsp_loop(
                 sample_rate: ENGINE_SAMPLE_RATE,
                 block_size: BLOCK_SIZE,
                 engine_running: true,
+                strip_ai_class: tel_strip_ai_class,
+                strip_ai_lufs: tel_strip_ai_lufs,
+                master_ai_lufs: tel_master_ai_lufs,
+                master_ai_gain_db: tel_master_ai_gain_db,
             };
             let _ = app_handle.emit("audio-telemetry", &telemetry);
 

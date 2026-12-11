@@ -98,6 +98,8 @@ pub struct StripState {
     pub phase_invert: bool,
     pub stereo_width: f32,
     pub duck_enable: bool,
+    #[serde(default)]
+    pub ai: crate::audio::ai::StripAiState,
 }
 
 impl StripState {
@@ -142,6 +144,7 @@ impl StripState {
             phase_invert: false,
             stereo_width: 1.0,
             duck_enable: false,
+            ai: crate::audio::ai::StripAiState::default(),
         }
     }
 
@@ -184,6 +187,7 @@ impl StripState {
             phase_invert: false,
             stereo_width: 1.0,
             duck_enable: duck,
+            ai: crate::audio::ai::StripAiState::default(),
         }
     }
 }
@@ -498,6 +502,8 @@ pub struct MasterState {
     pub include_mic_in_master: bool,
     #[serde(default)]
     pub send_master_to_obs: bool,
+    #[serde(default)]
+    pub ai: crate::audio::ai::MasterAiState,
 }
 
 impl Default for MasterState {
@@ -512,6 +518,7 @@ impl Default for MasterState {
             balance: 0.0,
             include_mic_in_master: false,
             send_master_to_obs: true,
+            ai: crate::audio::ai::MasterAiState::default(),
         }
     }
 }
@@ -612,4 +619,12 @@ pub struct AudioTelemetry {
     pub sample_rate: u32,
     pub block_size: usize,
     pub engine_running: bool,
+    #[serde(default)]
+    pub strip_ai_class: [u8; NUM_STRIPS],
+    #[serde(default)]
+    pub strip_ai_lufs: [f32; NUM_STRIPS],
+    #[serde(default)]
+    pub master_ai_lufs: f32,
+    #[serde(default)]
+    pub master_ai_gain_db: f32,
 }

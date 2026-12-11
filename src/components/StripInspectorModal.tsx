@@ -1,20 +1,35 @@
 import React from "react";
-import { RotateCcw, X } from "lucide-react";
-import type { StripState } from "../types/mixer";
+import { BrainCircuit, RotateCcw, X } from "lucide-react";
+import { AI_FUNCTION, DEFAULT_STRIP_AI, type StripState } from "../types/mixer";
 import { IntellipanPad } from "./IntellipanPad";
 
 interface StripInspectorModalProps {
   strip: StripState;
   onChange: (next: StripState) => void;
+  onToggleAi?: (stripId: number, fnIdx: number, enabled: boolean) => void;
+  onOpenAiStudio?: () => void;
   onClose: () => void;
 }
+
+const STRIP_AI_ITEMS = [
+  { idx: AI_FUNCTION.STEM_SEPARATION, label: "Stems" },
+  { idx: AI_FUNCTION.AUTO_MIX, label: "Auto-Mix" },
+  { idx: AI_FUNCTION.SPEECH_MUSIC, label: "Fala/Música" },
+  { idx: AI_FUNCTION.LOUDNESS, label: "Loudness IA" },
+  { idx: AI_FUNCTION.AUTO_EQ, label: "EQ Automático" },
+  { idx: AI_FUNCTION.ADV_NOISE, label: "Ruído Avançado" },
+  { idx: AI_FUNCTION.AEC, label: "AEC (Eco)" },
+];
 
 export const StripInspectorModal: React.FC<StripInspectorModalProps> = ({
   strip,
   onChange,
+  onToggleAi,
+  onOpenAiStudio,
   onClose,
 }) => {
   const patch = (p: Partial<StripState>) => onChange({ ...strip, ...p });
+  const sAi = strip.ai ?? DEFAULT_STRIP_AI;
 
   return (
     <div
@@ -53,42 +68,84 @@ export const StripInspectorModal: React.FC<StripInspectorModalProps> = ({
           </button>
         </div>
 
-        {!strip.is_virtual && (
-          <div className="rounded-xl bg-indigo-500/10 border border-indigo-500/35 p-3 flex flex-col gap-2">
-            <div className="flex items-center justify-between">
-              <div>
-                <div className="text-xs font-bold text-indigo-200">
-                  Supressor de Ruído Neural (RNNoise AI — Qualidade OBS)
-                </div>
-                <div className="text-[10.5px] text-slate-400">
-                  Remove ventoinha, ar-condicionado, teclado e chiado em tempo real (48 kHz)
-                </div>
+        {/* RNNoise AI agora disponível em todas as 8 entradas (físicas e virtuais) */}
+        <div className="rounded-xl bg-indigo-500/10 border border-indigo-500/35 p-3 flex flex-col gap-2">
+          <div className="flex items-center justify-between">
+            <div>
+              <div className="text-xs font-bold text-indigo-200">
+                Supressor de Ruído Neural (RNNoise AI — Qualidade OBS)
               </div>
-              <button
-                type="button"
-                onClick={() => patch({ rnnoise_enabled: !strip.rnnoise_enabled })}
-                className={`h-7 px-3 rounded-lg text-xs font-bold border transition-all ${
-                  strip.rnnoise_enabled
-                    ? "bg-indigo-500/25 border-violet-400 text-indigo-100"
-                    : "bg-slate-900 border-slate-700 text-slate-400"
-                }`}
-              >
-                {strip.rnnoise_enabled ? "ATIVO" : "DESLIGADO"}
-              </button>
+              <div className="text-[10.5px] text-slate-400">
+                Remove ventoinha, ar-condicionado, teclado e chiado em tempo real (48 kHz)
+              </div>
             </div>
-            <div className="flex items-center gap-3">
-              <span className="text-[11px] font-medium text-slate-300 shrink-0">
-                Intensidade: {Math.round((strip.rnnoise_mix ?? 1) * 100)}%
-              </span>
-              <input
-                type="range"
-                className="studio-range cyan w-full"
-                min={0}
-                max={1}
-                step={0.05}
-                value={strip.rnnoise_mix ?? 1}
-                onChange={(e) => patch({ rnnoise_mix: Number(e.target.value) })}
-              />
+            <button
+              type="button"
+              onClick={() => patch({ rnnoise_enabled: !strip.rnnoise_enabled })}
+              className={`h-7 px-3 rounded-lg text-xs font-bold border transition-all ${
+                strip.rnnoise_enabled
+                  ? "bg-indigo-500/25 border-violet-400 text-indigo-100"
+                  : "bg-slate-900 border-slate-700 text-slate-400"
+              }`}
+            >
+              {strip.rnnoise_enabled ? "ATIVO" : "DESLIGADO"}
+            </button>
+          </div>
+          <div className="flex items-center gap-3">
+            <span className="text-[11px] font-medium text-slate-300 shrink-0">
+              Intensidade: {Math.round((strip.rnnoise_mix ?? 1) * 100)}%
+            </span>
+            <input
+              type="range"
+              className="studio-range cyan w-full"
+              min={0}
+              max={1}
+              step={0.05}
+              value={strip.rnnoise_mix ?? 1}
+              onChange={(e) => patch({ rnnoise_mix: Number(e.target.value) })}
+            />
+          </div>
+        </div>
+
+        {/* Motor IA Rápido do Canal */}
+        {onToggleAi && (
+          <div className="rounded-xl bg-violet-500/10 border border-violet-500/35 p-3 flex flex-col gap-2">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5 text-xs font-bold text-violet-200">
+                <BrainCircuit size={14} />
+                Funções de IA deste Canal
+              </div>
+              {onOpenAiStudio && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onOpenAiStudio();
+                  }}
+                  className="text-[10.5px] font-semibold text-cyan-300 hover:text-cyan-200 underline"
+                >
+                  Ajustar parâmetros no IA Studio →
+                </button>
+              )}
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {STRIP_AI_ITEMS.map((item) => {
+                const active = Boolean(sAi.enabled?.[item.idx]);
+                return (
+                  <button
+                    key={item.idx}
+                    type="button"
+                    onClick={() => onToggleAi(strip.id, item.idx, !active)}
+                    className={`h-7 px-2.5 rounded-lg text-[10.5px] font-bold border transition-all ${
+                      active
+                        ? "bg-violet-500/30 border-violet-400 text-white"
+                        : "bg-slate-900/90 border-slate-700 text-slate-400 hover:text-slate-200"
+                    }`}
+                  >
+                    {item.label}: {active ? "ON" : "OFF"}
+                  </button>
+                );
+              })}
             </div>
           </div>
         )}
